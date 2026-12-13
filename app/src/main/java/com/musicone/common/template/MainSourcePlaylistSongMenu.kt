@@ -3,6 +3,8 @@ package com.musicone
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -66,6 +68,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private val DpAnimConverter = TwoWayConverter<Dp, AnimationVector1D>(
+    convertToVector = { AnimationVector1D(it.value) },
+    convertFromVector = { it.value.dp },
+)
 
 /** 歌曲菜单独立持有状态与采样层，不将写入和菜单动画塞进页面主组件。 */
 @Composable
@@ -253,8 +260,8 @@ internal fun MainSourcePlaylistSongMenuHost(
             // 与尺寸都留着才正常）。现在每次打开先等几何尺寸落定、把位置 snap 到目标再置
             // menuPositioned 放行 openProgress，第一帧可见画面就在锚点旁；同一次打开内的
             // 后续目标变化仍走原 320ms 补间，关闭后复位，下次打开重新 snap。
-            val xAnim = remember(menu) { Animatable(0.dp) }
-            val yAnim = remember(menu) { Animatable(0.dp) }
+            val xAnim = remember(menu) { Animatable(0.dp, DpAnimConverter) }
+            val yAnim = remember(menu) { Animatable(0.dp, DpAnimConverter) }
             LaunchedEffect(menu.expanded, menu.closing, geometrySize, targetX, targetY) {
                 if (!menu.expanded) { menuPositioned = false; return@LaunchedEffect }
                 if (menu.closing) return@LaunchedEffect
