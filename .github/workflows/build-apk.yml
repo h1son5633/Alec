@@ -47,6 +47,19 @@ jobs:
             "ndk;27.1.12297006" \
             "cmake;3.22.1"
 
+      - name: 生成 CI 临时音源签名（发布包校验用，正式音源签名仍在本地重签）
+        run: |
+          mkdir -p keystore
+          keytool -genkeypair -keystore keystore/ci-source.p12 -storetype PKCS12 \
+            -storepass ci-temporary -keypass ci-temporary -alias cisource \
+            -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=MusicOne CI"
+          cat > keystore/source-signing.properties <<'PROPS'
+          storeFile=ci-source.p12
+          storePassword=ci-temporary
+          keyAlias=cisource
+          keyPassword=ci-temporary
+          PROPS
+
       - name: 构建发布包（R8 混淆压缩，未签名；正式签名与音源签名不在 CI 内）
         run: |
           ./gradlew \
