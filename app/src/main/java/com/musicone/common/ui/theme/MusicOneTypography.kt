@@ -20,9 +20,10 @@ internal object MusicOneUiFontFamilies {
         BundledFontFiles.font(R.font.sarasa_ui_sc_semibold, FontWeight.SemiBold),
         BundledFontFiles.font(R.font.sarasa_ui_sc_bold, FontWeight.Bold),
     )
-    val tc = FontFamily(BundledFontFiles.font(R.font.sarasa_ui_tc_regular, FontWeight.Normal))
-    val ja = FontFamily(BundledFontFiles.font(R.font.sarasa_ui_j_regular, FontWeight.Normal))
-    val ko = FontFamily(BundledFontFiles.font(R.font.sarasa_ui_k_regular, FontWeight.Normal))
+    // 繁体/日文/韩文字体已删（0.4.04 瘦身），回退系统字体。
+    val tc = FontFamily.Default
+    val ja = FontFamily.Default
+    val ko = FontFamily.Default
 }
 
 internal object MusicOneDisplayFontFamilies {
@@ -31,9 +32,10 @@ internal object MusicOneDisplayFontFamilies {
         BundledFontFiles.font(R.font.source_han_serif_sc_medium, FontWeight.Medium),
         BundledFontFiles.font(R.font.source_han_serif_sc_semibold, FontWeight.SemiBold),
     )
-    val tc = FontFamily(BundledFontFiles.font(R.font.source_han_serif_tc_regular, FontWeight.Normal))
-    val ja = FontFamily(BundledFontFiles.font(R.font.source_han_serif_j_regular, FontWeight.Normal))
-    val ko = FontFamily(BundledFontFiles.font(R.font.source_han_serif_k_regular, FontWeight.Normal))
+    // 繁体/日文/韩文字体已删（0.4.04 瘦身），回退系统字体。
+    val tc = FontFamily.Default
+    val ja = FontFamily.Default
+    val ko = FontFamily.Default
     val latin = FontFamily(
         BundledFontFiles.font(R.font.source_serif_4_regular, FontWeight.Normal),
         BundledFontFiles.font(R.font.source_serif_4_semibold, FontWeight.SemiBold),

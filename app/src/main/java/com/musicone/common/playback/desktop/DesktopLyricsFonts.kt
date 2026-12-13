@@ -44,14 +44,11 @@ internal class DesktopLyricTypefaces private constructor(private val faces: Map<
         /** 字体文件较大，读取放在后台，读完再整体换上。 */
         suspend fun load(context: Context, mode: AppFontMode): DesktopLyricTypefaces = when (mode) {
             AppFontMode.SYSTEM -> system
+            // 繁体/日文/韩文字体已删（0.4.04 瘦身），桌面歌词里这些文字不设 span，回退系统字体。
             AppFontMode.SANS_SERIF -> load(context, mapOf(
-                MusicOneScript.SC to R.font.sarasa_ui_sc_semibold, MusicOneScript.LATIN to R.font.sarasa_ui_sc_semibold,
-                MusicOneScript.TC to R.font.sarasa_ui_tc_regular, MusicOneScript.JA to R.font.sarasa_ui_j_regular,
-                MusicOneScript.KO to R.font.sarasa_ui_k_regular))
+                MusicOneScript.SC to R.font.sarasa_ui_sc_semibold, MusicOneScript.LATIN to R.font.sarasa_ui_sc_semibold))
             AppFontMode.DEFAULT -> load(context, mapOf(
-                MusicOneScript.SC to R.font.source_han_serif_sc_semibold, MusicOneScript.LATIN to R.font.source_serif_4_semibold,
-                MusicOneScript.TC to R.font.source_han_serif_tc_regular, MusicOneScript.JA to R.font.source_han_serif_j_regular,
-                MusicOneScript.KO to R.font.source_han_serif_k_regular))
+                MusicOneScript.SC to R.font.source_han_serif_sc_semibold, MusicOneScript.LATIN to R.font.source_serif_4_semibold))
         }
 
         private suspend fun load(context: Context, ids: Map<MusicOneScript, Int>): DesktopLyricTypefaces = withContext(Dispatchers.IO) {
