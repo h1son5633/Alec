@@ -65,7 +65,6 @@ internal fun DisplaySettings() {
                 ExperiencePreferences.update(options.copy(disableBlur = it))
             }
             BackdropBlurSetting()
-            PlaylistBackdropSettings()
             DisplaySetting("关闭播放控件及顶部模糊", "播放控件与顶栏改用纯色渐隐，不影响歌词模糊", options.disablePlayerControlsBlur) {
                 ExperiencePreferences.update(options.copy(disablePlayerControlsBlur = it))
             }

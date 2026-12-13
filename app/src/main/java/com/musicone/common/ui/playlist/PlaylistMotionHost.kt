@@ -25,7 +25,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 internal fun PlaylistMotionHost(
     motion: PageMotion,
     playlist: MusicPlaylist,
-    backgroundVisual: SourceBackdropVisual? = null,
+    headerArtworkUrl: String? = playlist.playlistHeaderArtworkUrl(),
     content: @Composable () -> Unit,
 ) {
     val pull = androidx.compose.runtime.remember(playlist.id) { PlaylistPullState() }
@@ -40,7 +40,7 @@ internal fun PlaylistMotionHost(
             alpha = if (motion.moving && motion.hasSharedCover && !pull.active) 1f else motion.value
             shape = revealShape
             clip = true
-        }.background(if (backgroundVisual == null) PlaylistPageColor else androidx.compose.ui.graphics.Color.Transparent).pointerInput(Unit) {
+        }.background(PlaylistPageColor).pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false).consume()
                 do {
@@ -49,7 +49,7 @@ internal fun PlaylistMotionHost(
                 } while (event.changes.any { it.pressed })
             }
         }) {
-            backgroundVisual?.let { SourceBackdrop(it, Modifier.fillMaxSize()) }
+            PlaylistCoverWashBackground(playlist, headerArtworkUrl, Modifier.fillMaxSize())
         }
         // 目标页在准备阶段也要完成绘制，供根叠加层的玻璃按钮预先采样；各内容自行处理可见度。
         Box(Modifier.fillMaxSize()) { content() }

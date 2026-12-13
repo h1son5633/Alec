@@ -101,7 +101,7 @@ internal fun SourceCollectionUiHost(navigation: RecommendationNavigation) {
                 else bridge.closed(request)
             } else if (navigation.playlist == null) request.collection.toMusicPlaylist().let { playlist ->
                 // 桥接请求不带页面信息，按歌单属性近似归类（自有/我喜欢→「我的」，其余→主页）。
-                navigation.open(playlist, playlist.playlistBackdropOriginHeuristic())
+                navigation.open(playlist)
             }
         }
     }

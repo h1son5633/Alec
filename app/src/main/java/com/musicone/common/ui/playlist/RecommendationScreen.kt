@@ -42,10 +42,7 @@ internal fun RecommendationScreen(
     floatingToolsState: PlaylistFloatingToolsOverlayState,
     contentMounted: Boolean = true,
     dataEntrance: () -> Float = { 1f },
-    usePageBackground: Boolean = false,
-    hasCustomBackground: Boolean = false,
-    onChooseCustomBackground: (() -> Unit)? = null,
-    onRestoreInheritedBackground: (() -> Unit)? = null,
+    headerArtworkUrl: String? = playlist.playlistHeaderArtworkUrl(),
 ) {
     val favoriteIds = LocalMusicFavorites.current.state.ids
     val menu = LocalMainSourcePlaylistSongMenu.current
@@ -61,11 +58,9 @@ internal fun RecommendationScreen(
         val tablet = maxWidth >= 600.dp
         val collectionTopInset = playlistCollectionTopInset(tablet, showCollection)
         val density = LocalDensity.current
-        val coverHeight = if (usePageBackground) 112.dp else maxWidth
-        val coverModifier = Modifier.fillMaxWidth().then(
-            if (usePageBackground) Modifier.height(if (wide) 136.dp else 112.dp)
-            else Modifier.aspectRatio(1f),
-        )
+        // 苹果式头部：封面内缩居中（约屏宽 64%），背景为封面取色渐变（PlaylistMotionHost 绘制）。
+        val coverHeight = maxWidth * .64f + 24.dp
+        val coverModifier = Modifier.fillMaxWidth(.64f).aspectRatio(1f)
         val motion = LocalPlaylistMotion.current
         key(playlist.id) {
             val search = rememberPlaylistSearchState(playlist.id)
@@ -198,9 +193,6 @@ internal fun RecommendationScreen(
                         showDescription = !tablet,
                         horizontalPadding = if (tablet) 0.dp else 24.dp,
                         titleMaxLines = if (tablet) 2 else Int.MAX_VALUE,
-                        hasCustomBackground = hasCustomBackground,
-                        onChooseCustomBackground = onChooseCustomBackground,
-                        onRestoreInheritedBackground = onRestoreInheritedBackground,
                     )
                     (collectionMessage ?: LocalMusicFavorites.current.state.message)?.takeUnless { tablet }?.let {
                         androidx.compose.material3.Text(
@@ -228,10 +220,9 @@ internal fun RecommendationScreen(
                             scroll = informationScroll,
                             bottomInset = bottomInset,
                             contentBottomPadding = bottomInset,
-                            usePageBackground = usePageBackground,
                             wide = true,
                             album = playlist.isSourceAlbum,
-                            cover = { PlaylistCover(playlist, it.then(gestureModifier), usePageBackground) },
+                            cover = { PlaylistCover(playlist, it.then(gestureModifier), headerArtworkUrl) },
                             introduction = introduction,
                             actions = { PlaylistPlaybackActions(sort, playlist.tracks.isNotEmpty(), onPlay, onShuffle, onSort, playlist.source) },
                             description = tabletDescription,
@@ -239,7 +230,7 @@ internal fun RecommendationScreen(
                         ) else Column(
                             modifier = Modifier.weight(.43f).fillMaxHeight().padding(bottom = bottomInset + 24.dp),
                         ) {
-                            PlaylistCover(playlist, coverModifier.then(gestureModifier), usePageBackground)
+                            PlaylistCover(playlist, coverModifier.then(gestureModifier).align(androidx.compose.ui.Alignment.CenterHorizontally), headerArtworkUrl)
                             introduction()
                         }
                         LazyColumn(
@@ -262,10 +253,9 @@ internal fun RecommendationScreen(
                     scroll = informationScroll,
                     bottomInset = bottomInset,
                     contentBottomPadding = contentBottomPadding,
-                    usePageBackground = usePageBackground,
                     wide = false,
                     album = playlist.isSourceAlbum,
-                    cover = { PlaylistCover(playlist, it.onSizeChanged { size -> search.coverHeightPx = size.height }, usePageBackground) },
+                    cover = { PlaylistCover(playlist, it.onSizeChanged { size -> search.coverHeightPx = size.height }, headerArtworkUrl) },
                     introduction = introduction,
                     actions = { PlaylistPlaybackActions(sort, playlist.tracks.isNotEmpty(), onPlay, onShuffle, onSort, playlist.source) },
                     description = tabletDescription,
@@ -283,7 +273,12 @@ internal fun RecommendationScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = contentBottomPadding),
                     ) {
-                        item { PlaylistCover(playlist, coverModifier, usePageBackground) }
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(top = 24.dp),
+                                contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                                PlaylistCover(playlist, coverModifier, headerArtworkUrl)
+                            }
+                        }
                         item { introduction() }
                         if (contentMounted) {
                             playlistTrackItems(visiblePlaylist, state, favoriteIds, onTrackClick, onFavorite,

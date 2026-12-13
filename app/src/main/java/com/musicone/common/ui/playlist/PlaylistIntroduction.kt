@@ -2,13 +2,14 @@ package com.musicone
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,55 +17,92 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
+
+/**
+ * 歌单页头部封面来源（苹果式，0.4.04）：「我喜欢的音乐」用第一首歌的封面，
+ * 其他歌单用歌单自己的封面，无封面时回退第一首。背景取色与此同源。
+ */
+internal fun MusicPlaylist.playlistHeaderArtworkUrl(): String? {
+    val firstTrackUrl = tracks.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
+    val ownUrl = artworkUrl?.takeIf { it.isNotBlank() }
+    return if (isAccountFavorites()) firstTrackUrl ?: ownUrl else ownUrl ?: firstTrackUrl
+}
 
 @Composable
 internal fun PlaylistCover(
     playlist: MusicPlaylist,
     modifier: Modifier = Modifier,
-    usePageBackground: Boolean = false,
+    headerArtworkUrl: String? = playlist.playlistHeaderArtworkUrl(),
 ) {
-    val pageColor = PlaylistPageColor
-    val track = playlist.tracks.firstOrNull()
     BoxWithConstraints(modifier) {
         val markSize = minOf(120f, maxHeight.value * .38f).sp
         val motion = LocalPlaylistMotion.current
         val artworkModifier = Modifier.fillMaxSize().motionAnchor(motion, motion?.coverKey ?: playlist.id, true, markSize = markSize.value, markX = 0f, markY = 0f, bottomFade = 1f)
-        val imageUrl = playlist.artworkUrl ?: track?.artworkUrl
-        val requestedArtwork by rememberArtworkBitmap(imageUrl.takeUnless { usePageBackground })
-        val artwork = requestedArtwork ?: LocalPlaylistCardTransition.current?.activeArtwork.takeUnless { usePageBackground }
-        // 沉浸背景模式只保留转场锚点，不再把首歌封面或不透明渐隐盖到页面上。
-        val coverModifier = if (usePageBackground) artworkModifier else artworkModifier.drawWithContent {
-            drawContent()
-            drawPlaylistArtworkFade(Rect(0f, 0f, size.width, size.height), 1f, pageColor)
-        }
-        Box(coverModifier) {
-            if (!usePageBackground) {
-                PlaylistSyncedArtwork(
-                    artwork,
-                    imageUrl?.isNotBlank() == true && artwork == null,
-                    // 第一首歌只借封面图片；占位的颜色和字固定用歌单自己的，各处保持一致。
-                    playlist.artworkStart,
-                    playlist.artworkEnd,
-                    playlist.artworkMark,
-                    Modifier.fillMaxSize(),
-                    markSize,
-                    RectangleShape,
-                    Alignment.Center,
-                    sourceKey = motion?.coverKey ?: playlist.id, imageUrl = imageUrl,
-                    animateFirstArtwork = LocalPlaylistLoadedContent.current,
-                )
-            }
+        val imageUrl = headerArtworkUrl
+        val requestedArtwork by rememberArtworkBitmap(imageUrl)
+        val artwork = requestedArtwork ?: LocalPlaylistCardTransition.current?.activeArtwork
+        Box(artworkModifier) {
+            PlaylistSyncedArtwork(
+                artwork,
+                imageUrl?.isNotBlank() == true && artwork == null,
+                // 第一首歌只借封面图片；占位的颜色和字固定用歌单自己的，各处保持一致。
+                playlist.artworkStart,
+                playlist.artworkEnd,
+                playlist.artworkMark,
+                Modifier.fillMaxSize(),
+                markSize,
+                RoundedCornerShape(12.dp),
+                Alignment.Center,
+                sourceKey = motion?.coverKey ?: playlist.id, imageUrl = imageUrl,
+                animateFirstArtwork = LocalPlaylistLoadedContent.current,
+            )
         }
     }
+}
+
+/**
+ * 苹果式歌单页背景：头部封面取色（3×3 采样平均，复用 ArtworkColorSampler），
+ * 顶部封面色向下渐隐到系统背景色。封面未到时用歌单占位色垫底，不闪主题底色。
+ */
+@Composable
+internal fun PlaylistCoverWashBackground(
+    playlist: MusicPlaylist,
+    headerArtworkUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    val pageColor = PlaylistPageColor
+    val bitmap by rememberArtworkBitmap(headerArtworkUrl)
+    val placeholder = remember(playlist.artworkStart, playlist.artworkEnd) {
+        lerp(Color(playlist.artworkStart), Color(playlist.artworkEnd), .5f)
+    }
+    val sampled = remember(bitmap) {
+        bitmap?.let { image ->
+            val samples = ArtworkColorSampler.sampleBitmap(image)
+            if (samples.isEmpty()) null else Color(
+                red = samples.sumOf { Color(it).red.toDouble() }.div(samples.size).toFloat(),
+                green = samples.sumOf { Color(it).green.toDouble() }.div(samples.size).toFloat(),
+                blue = samples.sumOf { Color(it).blue.toDouble() }.div(samples.size).toFloat(),
+            )
+        }
+    }
+    val wash by animateColorAsState(sampled ?: placeholder, musicMotion(420), label = "歌单页封面取色")
+    Box(
+        modifier.background(
+            Brush.verticalGradient(
+                0f to wash.copy(alpha = .5f),
+                .35f to wash.copy(alpha = .22f),
+                .65f to pageColor,
+                1f to pageColor,
+            ),
+        ),
+    )
 }
 
 @Composable
@@ -79,11 +117,7 @@ internal fun PlaylistIntroduction(
     showDescription: Boolean = true,
     horizontalPadding: Dp = 24.dp,
     titleMaxLines: Int = Int.MAX_VALUE,
-    hasCustomBackground: Boolean = false,
-    onChooseCustomBackground: (() -> Unit)? = null,
-    onRestoreInheritedBackground: (() -> Unit)? = null,
 ) {
-    var backgroundDialogOpen by remember { mutableStateOf(false) }
     val slots = LocalTabletPlaylistTextSlots.current
     Column(
         Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).playlistDetailReveal(),
@@ -110,39 +144,9 @@ internal fun PlaylistIntroduction(
             if (playlist.playCount > 0) "$trackCount 首歌曲 · ${formatPlayCount(playlist.playCount)} 次播放" else "$trackCount 首歌曲",
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center,
         )
-        if (onChooseCustomBackground != null) {
-            TextButton(onClick = { if (hasCustomBackground) backgroundDialogOpen = true else onChooseCustomBackground() }) {
-                Icon(Icons.Default.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (hasCustomBackground) "背景设置" else "自定义背景")
-            }
-        }
         if (showPlaybackActions) PlaylistPlaybackActions(sort, playlist.tracks.isNotEmpty() || playlist.count > 0, onPlay, onShuffle, onSort, playlist.source)
         if (showDescription) PlaylistDescription(playlist.description, fixedLayout, playlist.isSourceAlbum)
     }
-    if (backgroundDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { backgroundDialogOpen = false },
-            title = { Text("歌单背景") },
-            text = { Text("可以重新裁剪一张图片，或恢复为“我的”页面使用的全局背景。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    backgroundDialogOpen = false
-                    onChooseCustomBackground?.invoke()
-                }) { Text("更换图片") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        backgroundDialogOpen = false
-                        onRestoreInheritedBackground?.invoke()
-                    }) { Text("恢复全局背景") }
-                    TextButton(onClick = { backgroundDialogOpen = false }) { Text("取消") }
-                }
-            },
-        )
-    }
-}
 
 @Composable
 internal fun PlaylistPlaybackActions(
@@ -165,7 +169,7 @@ internal fun PlaylistPlaybackActions(
         ) {
             FilledIconButton(
                 onClick = { confirmHaptic(); onShuffle() }, enabled = hasTracks && !busy, modifier = Modifier.size(48.dp), shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .06f), contentColor = MaterialTheme.colorScheme.onSurface),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
             ) { Icon(Icons.Default.Shuffle, contentDescription = "随机播放") }
             Button(
                 onClick = { confirmHaptic(); onPlay() }, enabled = hasTracks && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = CircleShape,

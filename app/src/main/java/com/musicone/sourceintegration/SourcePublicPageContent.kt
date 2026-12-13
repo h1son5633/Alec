@@ -129,7 +129,7 @@ private fun SourcePublicPageScene(request: SourcePageRequest, player: MusicPlayb
             }
             is SourcePageRequest.Collection -> request.collection.toMusicPlaylist().let { playlist ->
                 // 包请求直开分不清入口，按歌单属性近似归类（自有/我喜欢→「我的」，其余→主页）。
-                playlists.open(playlist, playlist.playlistBackdropOriginHeuristic())
+                playlists.open(playlist)
             }
             is SourcePageRequest.Artist -> entities.open(EntityTarget.Artist(MainSourceArtist(
                 request.artist.reference.id, request.artist.reference.name, request.artist.artwork.url,
@@ -188,13 +188,13 @@ private fun SourcePublicPageScene(request: SourcePageRequest, player: MusicPlayb
                     is SourcePageRequest.Home -> PlatformHomeScreen(source, playback.copy(page = MusicOnePage.HOME),
                         catalogState, player, platformState.homeSessionRevision, platformState.sessionStatus, inset,
                         { platform.startLogin(source) },
-                        { playlists.open(it, PlaylistBackdropOrigin.HOME) },
-                        { playlists.open(it, PlaylistBackdropOrigin.HOME) },
+                        { playlists.open(it) },
+                        { playlists.open(it) },
                         { catalog.loadPlaylist(it, playSortedPlaylist, extendSortedPlaylist) }, catalog::refreshRecommendations,
                         catalog::refreshRecommendedTracks)
                     is SourcePageRequest.My -> SourcePublicMyPageState(source, instance) {
                         PlatformMyScreen(platformState.account, libraryState, inset,
-                            openSettings, { playlists.open(it, PlaylistBackdropOrigin.LIBRARY) }, library::refresh,
+                            openSettings, { playlists.open(it) }, library::refresh,
                             { catalog.loadPlaylist(it, playSortedPlaylist, extendSortedPlaylist) }, source)
                     }
                     is SourcePageRequest.Supplemental -> SupplementalSourceScreen(source.id, inset, latestClose,
@@ -209,11 +209,11 @@ private fun SourcePublicPageScene(request: SourcePageRequest, player: MusicPlayb
                     } else SourcePublicAuthentication(source.id, inset, latestClose, mode = "settings", interactive = interactive)
                     is SourcePageRequest.DailyRecommendations, is SourcePageRequest.Recent,
                     is SourcePageRequest.Similar -> SourcePublicDiscoveryContent(request, catalogState, player,
-                        inset, { dailyOpened = true; playlists.open(it, PlaylistBackdropOrigin.HOME) }, latestClose)
+                        inset, { dailyOpened = true; playlists.open(it) }, latestClose)
                     else -> Unit
                 }
                 MainSourceSearchResults(searchState, search, searchMotion, playback, detailInset, player::playTrackNext,
-                    { playlists.open(it, PlaylistBackdropOrigin.HOME) }, playlists.motion.mounted || entities.pages.isNotEmpty())
+                    { playlists.open(it) }, playlists.motion.mounted || entities.pages.isNotEmpty())
                 RecommendationDestination(playlists, playback, player, detailInset, catalogState.loadingPlaylistId,
                     catalogState.actionMessage, libraryState, platformState.account?.userId, library::toggleCollected,
                     { playlist, changed -> library.refreshAfterPlaylistReturn(playlist.id, changed) }, toolbar, tools,

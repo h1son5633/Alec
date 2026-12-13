@@ -24,7 +24,6 @@ internal fun TabletPlaylistPane(
     scroll: LazyListState,
     bottomInset: Dp,
     contentBottomPadding: Dp,
-    usePageBackground: Boolean,
     wide: Boolean,
     album: Boolean = false,
     cover: @Composable (Modifier) -> Unit,
@@ -39,23 +38,19 @@ internal fun TabletPlaylistPane(
         if (wide) {
             val coverBottomInset = stablePlaylistCoverBottomInset()
             TabletPlaylistInformation(
-                coverBottomInset, usePageBackground, slots, cover, introduction, actions, description, modifier,
+                coverBottomInset, slots, cover, introduction, actions, description, modifier,
             )
         } else {
             val pageColor = PlaylistPageColor
             BoxWithConstraints(modifier.fillMaxSize()) {
                 val contentWidth = (maxWidth - 48.dp).coerceAtLeast(0.dp)
-                val coverModifier = if (usePageBackground) {
-                    Modifier.width(contentWidth).height(112.dp)
-                } else {
-                    val side = with(androidx.compose.ui.platform.LocalDensity.current) {
-                        tabletPlaylistCoverSide(contentWidth.roundToPx(),
-                            (maxHeight - bottomInset - 36.dp).roundToPx(),
-                            slots.information.roundToPx() + 12.dp.roundToPx(),
-                            slots.actions.roundToPx(), slots.description.roundToPx(), 0).toDp()
-                    }
-                    Modifier.size(side)
+                val side = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    tabletPlaylistCoverSide(contentWidth.roundToPx(),
+                        (maxHeight - bottomInset - 36.dp).roundToPx(),
+                        slots.information.roundToPx() + 12.dp.roundToPx(),
+                        slots.actions.roundToPx(), slots.description.roundToPx(), 0).toDp()
                 }
+                val coverModifier = Modifier.size(side)
                 LazyColumn(
                     state = scroll,
                     modifier = Modifier.fillMaxSize(),
@@ -86,7 +81,6 @@ internal fun TabletPlaylistPane(
 @Composable
 private fun TabletPlaylistInformation(
     bottomInset: Dp,
-    usePageBackground: Boolean,
     slots: TabletPlaylistTextSlots,
     cover: @Composable (Modifier) -> Unit,
     introduction: @Composable () -> Unit,
@@ -109,14 +103,13 @@ private fun TabletPlaylistInformation(
         val gap = 12.dp.roundToPx()
         val geometry = tabletPlaylistGeometry(contentWidth, height, slots.information.roundToPx(),
             slots.actions.roundToPx(), slots.description.roundToPx(), gap,
-            if (usePageBackground) 136.dp.roundToPx() else Int.MAX_VALUE)
+            Int.MAX_VALUE)
         val action = children[2].measure(Constraints(maxWidth = contentWidth,
             minHeight = geometry.actionsHeight, maxHeight = geometry.actionsHeight))
         val information = children[1].measure(Constraints(maxWidth = contentWidth,
             minHeight = geometry.informationHeight, maxHeight = geometry.informationHeight))
         val coverHeight = geometry.coverHeight
-        val artwork = children[0].measure(Constraints.fixed(
-            if (usePageBackground) contentWidth else coverHeight, coverHeight))
+        val artwork = children[0].measure(Constraints.fixed(coverHeight, coverHeight))
         val details = children[3].measure(Constraints(maxWidth = contentWidth,
             maxHeight = geometry.descriptionHeight))
         layout(width, height) {

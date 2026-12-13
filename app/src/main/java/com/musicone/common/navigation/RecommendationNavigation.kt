@@ -15,10 +15,6 @@ internal class RecommendationNavigation(private val selectedPlaylist: MutableSta
     val playlist: MusicPlaylist?
         get() = selectedPlaylist.value
 
-    /** 本次打开的入口（主页/「我的」页），决定详情页背景来源读哪份设置；每次成功 open 时覆盖。 */
-    var backdropOrigin: PlaylistBackdropOrigin = PlaylistBackdropOrigin.HOME
-        private set
-
     private var afterClosed: (() -> Unit)? = null
 
     init {
@@ -33,9 +29,8 @@ internal class RecommendationNavigation(private val selectedPlaylist: MutableSta
         }
     }
 
-    fun open(playlist: MusicPlaylist, origin: PlaylistBackdropOrigin = PlaylistBackdropOrigin.HOME) {
+    fun open(playlist: MusicPlaylist) {
         if (motion.mounted && selectedPlaylist.value?.id != playlist.id) return
-        backdropOrigin = origin
         selectedPlaylist.value = playlist
         motion.coverKey = cards.activeSourceKey ?: playlist.id
         motion.request(true)
@@ -86,9 +81,6 @@ internal fun RecommendationDestination(
     onReturnFromSourcePlaylist: (MusicPlaylist, Boolean) -> Unit,
     toolbarState: PlaylistToolbarOverlayState,
     floatingToolsState: PlaylistFloatingToolsOverlayState,
-    sourcePlaylistBackgroundRevision: Int,
-    onChooseSourcePlaylistBackground: (MusicPlaylist) -> Unit,
-    onRestoreSourcePlaylistBackground: (MusicPlaylist) -> Unit,
 ) {
     val context = LocalContext.current
     val favorites = LocalMusicFavorites.current
@@ -99,27 +91,14 @@ internal fun RecommendationDestination(
     navigation.playlist?.let { original ->
         val paging = catalog.playlists.entry(original)
         val playlist = paging.displayed ?: original
-        // 背景在一次访问内只认一个权威来源，进页第一帧起就不许来回换；来源本身可配：
-        // 「歌单背景来源」设置按入口分两份（主页/「我的」页），可选歌单封面或第一首歌封面。
-        // 页面对象会被入口对象、缓存对象、详情对象轮流替换，而收藏歌单在资料库链里被改写成
-        // 「第一首歌的封面」（withFavoriteChanges），详情壳带来的又是歌单自己的 coverImgUrl——
-        // 背景若跟着当前对象走，就会在歌曲封面与歌单封面之间来回换键闪烁。
-        // 冻结规则：候选封面若是借来的（收藏歌单且与第一首歌封面同 URL）不作数，先用歌单
-        // 自己的渐变占位（artworkStart/End 按歌单 id 生成、各个对象一致）等详情封面到达；
-        // 选定规则的第一个合格封面一经冻结，之后的对象替换（同图异 URL、资料库对象回潮）不再换键。
-        // 渐进第一页的半成品在飞时不冻结（补齐/回滚都会换对象）：展示先跟随候选占位，落定后
-        // 按规则一次冻死，一次访问内背景最多在第一页落定时换这一次。
-        // 落定前同样不冻结：入口壳对象经 SourceCollection.toMusicPlaylist() 映射时 tracks 恒为空，
-        // 而第一页要等 firstWithCache 的 LaunchedEffect 才到达——第一帧就冻，FIRST_TRACK 永远
-        // 拿不到第一首歌封面、静默回退歌单封面（私人雷达等推荐/资料库/搜索壳对象全部中招）。
-        // 故冻结必须等「已有落定数据可判」：正式页已到（page 非空且非 partial），或缓存已就位
-        // 且第一页尚未发布（page 为空时 displayed 即缓存本身，与行渲染同源）。模板/本地歌单的
-        // 入口对象自带 tracks 且 entry 初始页即该对象（partial=false），第一帧即满足、行为不变。
-        val backdropSource = when (navigation.backdropOrigin) {
-            PlaylistBackdropOrigin.HOME -> ExperiencePreferences.options.homePlaylistBackdropSource
-            PlaylistBackdropOrigin.LIBRARY -> ExperiencePreferences.options.libraryPlaylistBackdropSource
-        }
-        var frozenBackdropUrl by remember(playlist.id, backdropSource) { mutableStateOf<String?>(null) }
+        // 头部封面与背景取色同源（苹果式，0.4.04）：「我喜欢的音乐」用第一首歌封面，
+        // 其他歌单用自己的封面、无封面回退第一首；自定义/全局背景不再进歌单页。
+        // 冻结规则沿用原背景逻辑：页面对象会被入口/缓存/详情对象轮流替换，收藏歌单在
+        // 资料库链里 artworkUrl 被改写成第一首歌封面，详情壳带来的又是歌单自己的
+        // coverImgUrl——不冻结就会在两张图之间换键闪烁。候选封面若是借来的（收藏歌单
+        // 且与第一首歌封面同 URL）不作数；渐进第一页半成品在飞、或数据未落定时不冻结，
+        // 落定后按规则一次冻死，一次访问内最多在第一页落定时换这一次。
+        var frozenHeaderUrl by remember(playlist.id) { mutableStateOf<String?>(null) }
         val ownArtworkUrl = playlist.artworkUrl?.takeIf { url ->
             url.isNotBlank() && (!playlist.isAccountFavorites() ||
                 url != playlist.tracks.firstOrNull()?.artworkUrl)
@@ -129,30 +108,19 @@ internal fun RecommendationDestination(
         val firstTrackArtworkUrl = playlist.tracks.firstOrNull { track ->
             !track.isPendingTrackDetail && !track.artworkUrl.isNullOrBlank()
         }?.artworkUrl
-        val backdropCandidate = when (backdropSource) {
-            PlaylistBackdropSource.PLAYLIST -> ownArtworkUrl ?: firstTrackArtworkUrl
-            PlaylistBackdropSource.FIRST_TRACK -> firstTrackArtworkUrl ?: ownArtworkUrl
+        val headerCandidate = if (playlist.isAccountFavorites()) {
+            firstTrackArtworkUrl ?: ownArtworkUrl
+        } else {
+            ownArtworkUrl ?: firstTrackArtworkUrl
         }
-        val backdropDataSettled = paging.page?.partial == false || (paging.page == null && paging.cached != null)
-        if (frozenBackdropUrl == null && backdropDataSettled) frozenBackdropUrl = backdropCandidate
-        // 落定前的垫图按模式区分：PLAYLIST 垫的与落定图同为歌单封面，不存在换图；
-        // FIRST_TRACK 若拿歌单封面垫，落定时须硬切成另一张第一首歌封面、等于闪一下，
-        // 故落定前传 null 走渐变占位（placeholderStart/End），落定后正图随图片加载淡入，
-        // 是「渐变→正图」的过渡，不是「错图→正图」的硬切。
-        val backdropUrl = frozenBackdropUrl ?: backdropCandidate.takeIf {
-            backdropDataSettled || backdropSource != PlaylistBackdropSource.FIRST_TRACK
+        val headerDataSettled = paging.page?.partial == false || (paging.page == null && paging.cached != null)
+        if (frozenHeaderUrl == null && headerDataSettled) frozenHeaderUrl = headerCandidate
+        // 落定前垫图：非收藏歌单候选即歌单封面、与落定图同图，可直接垫；收藏歌单若拿
+        // 歌单封面垫，落定时硬切成第一首歌封面等于闪一下，故落定前传 null 走占位渐变，
+        // 落定后正图随图片加载淡入。
+        val headerArtworkUrl = frozenHeaderUrl ?: headerCandidate.takeIf {
+            headerDataSettled || !playlist.isAccountFavorites()
         }
-        val visuals = com.musicone.sourceintegration.SourcePackageController.get(context).running(playlist.source.id)?.entry?.visuals
-        val visualRoute = com.musicone.source.sdk.SourceRoute("playlist", mapOf("id" to playlist.id, "owned" to playlist.isOwned.toString()))
-        val visualFlow = remember(visuals, visualRoute) { visuals?.observe(visualRoute) }
-        val visualState = visualFlow?.collectAsStateWithLifecycle()?.value
-        val playlistVisual = if (visuals == null) null else rememberSourceBackdropVisual(
-            customBackgroundUri = visualState?.backgroundUri ?: backdropUrl.takeIf { !playlist.isOwned },
-            customBackgroundRevision = sourcePlaylistBackgroundRevision + (visualState?.revision ?: 0).toInt(),
-            foregroundArgb = visualState?.foregroundArgb,
-            placeholderStartArgb = playlist.artworkStart,
-            placeholderEndArgb = playlist.artworkEnd,
-        )
         val sort = rememberPlaylistSortSelection(playlist, accountId, mainLibrary.createdPlaylists)
         val pageActions = rememberPlaylistPageActions(catalog.playlists, paging, playlist, sort.value, viewModel) {
             navigation.cards.preparePlayback(navigation.motion.coverKey)
@@ -208,8 +176,7 @@ internal fun RecommendationDestination(
             onChanged = { changed -> onReturnFromSourcePlaylist(changed, true) },
             onFavorite = if (deferFavoriteRemovals) favorites.toggleDeferredRemoval else favorites.toggle,
         ) {
-        PlaylistMotionHost(navigation.motion, playlist, playlistVisual) {
-            SourceBackdropForeground(playlistVisual) {
+        PlaylistMotionHost(navigation.motion, playlist, headerArtworkUrl) {
             val entranceProgress = remember(contentActivation) { { contentActivation.entrance.value } }
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPlaylistContentEntrance provides entranceProgress,
@@ -240,30 +207,20 @@ internal fun RecommendationDestination(
                     floatingToolsState = floatingToolsState,
                     contentMounted = contentActivation.mounted,
                     dataEntrance = { dataEntrance.value },
-                    usePageBackground = playlistVisual != null,
-                    hasCustomBackground = visualState?.customBackground == true,
-                    onChooseCustomBackground = if (visuals?.supportsCustomBackground == true && playlist.isOwned) {
-                        { onChooseSourcePlaylistBackground(playlist) }
-                    } else null,
-                    onRestoreInheritedBackground = if (visuals?.supportsCustomBackground == true && playlist.isOwned) {
-                        { onRestoreSourcePlaylistBackground(playlist) }
-                    } else null,
+                    headerArtworkUrl = headerArtworkUrl,
                 )
                 }
             }
-            if (playlistVisual == null) {
-                // 占位的颜色和字只用歌单自己的，并与卡片、歌单页封面一样居中绘制：
-                // 借第一首歌的会随排序和加载变化，偏离中心则起飞和落地各跳一下。
-                FlyingPlaylistArtwork(
-                    motion = navigation.motion,
-                    imageUrl = sorted.artworkUrl,
-                    start = sorted.artworkStart,
-                    end = sorted.artworkEnd,
-                    mark = sorted.artworkMark,
-                    centeredMark = true,
-                )
-            }
-            }
+            // 占位的颜色和字只用歌单自己的，并与卡片、歌单页封面一样居中绘制：
+            // 借第一首歌的会随排序和加载变化，偏离中心则起飞和落地各跳一下。
+            FlyingPlaylistArtwork(
+                motion = navigation.motion,
+                imageUrl = headerArtworkUrl,
+                start = sorted.artworkStart,
+                end = sorted.artworkEnd,
+                mark = sorted.artworkMark,
+                centeredMark = true,
+            )
         }
         }
     }
