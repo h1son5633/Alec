@@ -147,6 +147,7 @@ internal fun PlaylistIntroduction(
         if (showPlaybackActions) PlaylistPlaybackActions(sort, playlist.tracks.isNotEmpty() || playlist.count > 0, onPlay, onShuffle, onSort, playlist.source)
         if (showDescription) PlaylistDescription(playlist.description, fixedLayout, playlist.isSourceAlbum)
     }
+}
 
 @Composable
 internal fun PlaylistPlaybackActions(

@@ -216,9 +216,7 @@ private fun SourcePublicPageScene(request: SourcePageRequest, player: MusicPlayb
                     { playlists.open(it) }, playlists.motion.mounted || entities.pages.isNotEmpty())
                 RecommendationDestination(playlists, playback, player, detailInset, catalogState.loadingPlaylistId,
                     catalogState.actionMessage, libraryState, platformState.account?.userId, library::toggleCollected,
-                    { playlist, changed -> library.refreshAfterPlaylistReturn(playlist.id, changed) }, toolbar, tools,
-                    sourceBackdrop.playlistRevision, { sourceBackdrop.choosePlaylist(it.id) },
-                    { sourceBackdrop.restorePlaylist(it.id) })
+                    { playlist, changed -> library.refreshAfterPlaylistReturn(playlist.id, changed) }, toolbar, tools)
             }
             EntityPageHost(entities, playback, player, detailInset, libraryState.createdPlaylists, { library.refresh() })
             if (!rootPage && isSourceRootPageRequest(request) && entities.pages.isEmpty()) {
