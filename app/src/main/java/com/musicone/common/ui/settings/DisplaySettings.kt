@@ -61,6 +61,9 @@ internal fun DisplaySettings() {
             DisplaySetting("始终使用深色模式", "开启后固定深色，关闭则跟随系统", options.alwaysDark) {
                 ExperiencePreferences.update(options.copy(alwaysDark = it))
             }
+            DisplaySetting("背景跟随歌曲封面", "所有页面背景随正在播放的歌曲封面取色变化", options.coverAmbientBackground) {
+                ExperiencePreferences.update(options.copy(coverAmbientBackground = it))
+            }
             DisplaySetting("关闭模糊效果", "改用纯色背景，减少性能消耗", options.disableBlur) {
                 ExperiencePreferences.update(options.copy(disableBlur = it))
             }

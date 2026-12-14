@@ -180,7 +180,7 @@ private fun SourcePublicPageScene(request: SourcePageRequest, player: MusicPlayb
         BindSourcePublicSceneHeader(scene, request, source, backdrop, bounds, search::open, openSettings,
             onSettingsBounds = { settingsOrigin = it }, rootPage = rootPage)
         BindSourcePublicSceneBack(scene, toolbar, searchState, search, backdrop, bounds)
-        Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(modifier.fillMaxSize().pageAmbientBackground()) {
             Box(Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInRoot() }.drawWithContent {
                 backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop)
             }) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.musicone.SettingsHeader
+import com.musicone.ambientTransparentOrBackground
 import com.musicone.source.runtime.InstalledSource
 import com.musicone.source.sdk.SourceKind
 import com.musicone.sourceintegration.SourcePackageController
@@ -47,7 +48,7 @@ internal fun SourceManagementScreen(
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importSource(it) } }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = ambientTransparentOrBackground()) {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 20.dp + bottomInset),

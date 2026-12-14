@@ -43,7 +43,7 @@ internal fun AudioEffectSettingsScreen(onBack: () -> Unit, bottomInset: Dp = 0.d
     PlaybackSettingsMenuHost(bottomInset = bottomInset) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { hostBounds = it.boundsInRoot() }) {
             Surface(Modifier.fillMaxSize().playerQualityBackdropSnapshot(backdrop, editor.dialog != null),
-                color = MaterialTheme.colorScheme.background) {
+                color = ambientTransparentOrBackground()) {
                 BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
                     val wide = maxWidth >= 840.dp
                     val gutter = if (maxWidth >= 600.dp) 32.dp else 20.dp

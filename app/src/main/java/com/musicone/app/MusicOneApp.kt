@@ -77,10 +77,6 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
     // 让三重门在静止后把新背景补录进图层，而不是等下一次无关重绘顺带捎上。
     val backdropBackgroundKey = remember { mutableIntStateOf(0) }
     LaunchedEffect(sourceVisual?.bitmap) { backdropBackgroundKey.intValue++ }
-    val globalSourceBackground = sourceBackdrop.hasCustomGlobal
-    val immersiveSourceSurface = sourceVisual != null &&
-        (globalSourceBackground ||
-            navigation.page == MusicOnePage.MY && platformState.sessionStatus == SessionStatus.CONNECTED)
     val playSortedPlaylist = rememberSortedPlaylistPlay(platformState.account?.userId, viewModel::playPlaylist)
     val extendSortedPlaylist = rememberSortedPlaylistExtend(platformState.account?.userId, viewModel::extendPlaylistQueue)
     val recommendationNavigation = rememberRecommendationNavigation()
@@ -99,6 +95,12 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
         sharedAnchorKeys = PlayerSharedAnchorKeys)
     val refreshPlayerBackdrop = rememberPlayerBackdropRefresh(playerMotion)
     val state by rememberPagePlaybackState(viewModel.state, playerMotion)
+    // 全局封面氛围背景开启时优先级最高：自定义全局背景图与“我的”页背景图都让位，避免双层叠色。
+    val coverAmbientHue = rememberCoverAmbientHue(state.currentTrack)
+    val globalSourceBackground = sourceBackdrop.hasCustomGlobal && coverAmbientHue == null
+    val immersiveSourceSurface = sourceVisual != null && coverAmbientHue == null &&
+        (globalSourceBackground ||
+            navigation.page == MusicOnePage.MY && platformState.sessionStatus == SessionStatus.CONNECTED)
     val playerControlHandoff = rememberPlayerControlHandoff()
     val homeLaunch = rememberHomeLaunchState()
     val playerRetention = rememberPlayerRetentionState()
@@ -209,6 +211,7 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
         LocalPlayerBackdropBounds provides backdropBounds,
         LocalPrimaryPageHeaderState provides primaryHeaderState,
         LocalSourceBackdropVisual provides sourceVisual.takeIf { globalSourceBackground },
+        LocalCoverAmbientHue provides coverAmbientHue,
         LocalMusicFavorites provides libraryFavoriteActions(MusicFavoriteActions(
             favoriteState,
             favoriteViewModel::toggle,
@@ -224,15 +227,16 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
         ) {
         AccountEntryHost(platformState, settingsNavigation, platformViewModel::selectSource,
             platformViewModel::startLogin, platformViewModel::selectAfterLogin) {
+        CoverAmbientForeground(coverAmbientHue) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .observePageInteraction(pageInteraction)
-                .background(pageBackground),
+                .pageAmbientBackground(),
         ) {
             // 声明背景的音源始终预挂载背景；首页的不透明底色会遮住它，
             // 翻到“我的”时由透明页面自然揭示，不在动画结束时突然插入。
-            if (sourceVisual != null) {
+            if (sourceVisual != null && coverAmbientHue == null) {
                 SourceBackdrop(
                     visual = sourceVisual,
                     modifier = Modifier.fillMaxSize(),
@@ -253,7 +257,7 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
                         if (refreshPlayerBackdrop.value && !rootNavigation.pagerState.isScrollInProgress &&
                             pageInteraction.quiet()) {
                             backdropLayer.record {
-                                drawRect(if (immersiveSourceSurface) Color.Transparent else pageBackground)
+                                drawRect(if (immersiveSourceSurface) Color.Transparent else coverAmbientHue?.let(::coverAmbientBase) ?: pageBackground)
                                 this@drawWithContent.drawContent()
                             }
                             drawLayer(backdropLayer)
@@ -284,12 +288,13 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
                             key = { MusicOnePage.entries[it] },
                         ) { page ->
                             // 每页单独裁剪并铺满底色，避免相邻页内容在边缘抗锯齿处泄漏一列像素。
-                            val immersivePage = sourceVisual != null &&
+                            val immersivePage = sourceVisual != null && coverAmbientHue == null &&
                                 (globalSourceBackground || MusicOnePage.entries[page] == MusicOnePage.MY &&
                                     platformState.sessionStatus == SessionStatus.CONNECTED)
                             Box(
                                 Modifier.fillMaxSize().clipToBounds()
-                                    .background(if (immersivePage) Color.Transparent else pageBackground),
+                                    .then(if (immersivePage) Modifier.background(Color.Transparent)
+                                        else Modifier.pageAmbientBackground()),
                             ) {
                                 if (sourcePages.preparing) sourcePages.Preparation(platformState.selectedSource,
                                     MusicOnePage.entries[page], barMeasurements.homeInset,
@@ -494,6 +499,7 @@ private fun MusicOneContent(viewModel: MusicPlaybackRuntime) {
                 launch = homeLaunch,
             )
             sourceBackdrop.dialogContent()
+        }
         }
         }
         }

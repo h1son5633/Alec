@@ -34,6 +34,7 @@ internal fun PlaylistMotionHost(
         if (motion.phase == MotionPhase.SHOWN) pull.active = false
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistPull provides pull) {
+    CoverAmbientExempt {
     Box(Modifier.fillMaxSize().onGloballyPositioned { motion.updateHost(it.boundsInRoot()) }) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             // 共享封面已有几何揭露，底色保持不透明，防止封面淡白边缘透出首页深色。
@@ -65,6 +66,7 @@ internal fun PlaylistMotionHost(
                 }
             })
         }
+    }
     }
     }
 }

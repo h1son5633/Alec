@@ -68,7 +68,7 @@ internal fun MainSourceSearchResults(
         shape = MainSourceSearchRevealShape { frame }
         clip = true
         alpha = playerSurfaceReveal(motion.full.value)
-    }.background(MaterialTheme.colorScheme.background)) {
+    }.pageAmbientBackground()) {
         Box(Modifier.fillMaxSize().padding(top = 56.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).graphicsLayer {
             translationY = 32.dp.toPx() * (1f - motion.full.value)
         }) {

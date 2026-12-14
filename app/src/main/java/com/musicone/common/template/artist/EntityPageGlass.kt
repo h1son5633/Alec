@@ -36,12 +36,13 @@ internal fun EntityPageGlass(frame: EntityFrame) {
     val blurred = rememberGraphicsLayer()
     val cache = remember(frame) { EntityGlassCache() }
     val surface = MaterialTheme.colorScheme.surface
-    val background = MaterialTheme.colorScheme.background
+    val ambientHue = LocalCoverAmbientHue.current
+    val background = ambientHue?.let(::coverAmbientBase) ?: MaterialTheme.colorScheme.background
     val fallback = MaterialTheme.colorScheme.surfaceContainer
     Canvas(Modifier.fillMaxSize()) {
         if (!frame.motion.moving) {
             cache.ready = false
-            drawRect(background)
+            if (ambientHue != null) drawCoverAmbient(ambientHue) else drawRect(background)
             return@Canvas
         }
         val hostSize = IntSize(size.width.roundToInt(), size.height.roundToInt())

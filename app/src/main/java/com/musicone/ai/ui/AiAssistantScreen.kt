@@ -27,7 +27,7 @@ internal fun AiAssistantScreen(state: AiAssistantUiState, onAction: (AiUiAction)
     val back = { if (state.historyVisible) onAction(AiUiAction.CloseHistory)
         else if (configuration && ready) onAction(AiUiAction.CloseConfig) else onBack() }
     BackHandler(onBack = back)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = ambientTransparentOrBackground()) {
         // 状态栏不再由外层统一避让：聊天顶栏要铺到屏幕最顶，其余二级页各自保留原边距。
         Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
             // 恢复完成前不挂载配置或聊天，避免默认配置页切成聊天的首开过渡。

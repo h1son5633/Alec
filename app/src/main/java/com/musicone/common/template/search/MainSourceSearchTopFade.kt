@@ -24,7 +24,8 @@ private const val SearchTopFadeStopCount = 13
  */
 @Composable
 internal fun Modifier.mainSourceSearchTopFade(): Modifier {
-    val surface = androidx.compose.material3.MaterialTheme.colorScheme.background
+    val surface = LocalCoverAmbientHue.current?.let(::coverAmbientBase)
+        ?: androidx.compose.material3.MaterialTheme.colorScheme.background
     return drawWithCache {
         val end = minOf(104.dp.toPx(), size.height)
         val solid = minOf(40.dp.toPx(), end)

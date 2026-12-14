@@ -65,7 +65,7 @@ internal fun CachedMusicScreen(source: MusicSource, supplied: List<MusicPlaylist
     PlaybackSettingsMenuHost(bottomInset = bottomInset) {
         // 复用收藏夹列表的稳定内容作用域，设置列表不继承根歌单的收起进度。
         SourceLibraryContentScope {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize(), color = ambientTransparentOrBackground()) {
                 BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
                     val columns = mainSourceLibraryColumns(maxWidth)
                     val wide = maxWidth >= 840.dp

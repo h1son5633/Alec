@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.musicone.SettingsHeader
+import com.musicone.ambientTransparentOrBackground
 import com.musicone.SettingsPlatformTheme
 import com.musicone.MusicSource
 import com.musicone.musicMotion
@@ -44,7 +45,7 @@ internal fun SourceSettingsOverlay(host: SourceApplicationHost, destination: Sou
             }
             BackHandler(enabled = interactive, onBack = back)
             SettingsPlatformTheme(source, neutral) {
-            Surface(Modifier.fillMaxSize()) {
+            Surface(Modifier.fillMaxSize(), color = ambientTransparentOrBackground()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                         SettingsHeader(instance?.entry?.descriptor?.name ?: "音源不可用", back)

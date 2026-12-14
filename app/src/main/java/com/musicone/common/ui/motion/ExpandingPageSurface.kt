@@ -35,7 +35,7 @@ internal fun ExpandingPageSurface(origin: Rect, progress: () -> Float, snapshot:
             clip = true
             alpha = if (origin.isEmpty) p else surfaceReveal(p)
         }
-        .then(if (backgroundContent == null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
+        .then(if (backgroundContent == null) Modifier.pageAmbientBackground() else Modifier)
         .clickable(remember { MutableInteractionSource() }, null) {}) {
         backgroundContent?.invoke()
         Box(Modifier.fillMaxSize().graphicsLayer {

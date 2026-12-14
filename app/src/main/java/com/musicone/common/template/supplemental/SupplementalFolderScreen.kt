@@ -71,7 +71,7 @@ internal fun SupplementalFolderScreen(state: SupplementalState, model: Supplemen
         val backdrop = rememberGraphicsLayer(); var bounds by remember { mutableStateOf(Rect.Zero) }
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInRoot() }) {
             val gutter = maxOf(if (maxWidth >= 600.dp) 32.dp else 20.dp, (maxWidth - 1120.dp) / 2)
-            LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            LazyColumn(Modifier.fillMaxSize().pageAmbientBackground()
                 .playerQualityBackdropSnapshot(backdrop, true, captureContinuously = true), state = scroll,
                 contentPadding = PaddingValues(start = gutter, end = gutter, bottom = bottomInset + 96.dp)) {
                 item("header") { SupplementalFolderHeader(folder, state, model, sort) }
