@@ -197,6 +197,7 @@ private fun MusicSearchCollectionRow(playlist: MusicPlaylist, onClick: () -> Uni
             playlist.artworkUrl, playlist.artworkStart, playlist.artworkEnd, playlist.artworkMark,
             Modifier.size(64.dp), 24.sp,
             androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            maxSide = ArtworkRepository.SMALL_MAX_SIDE,
         )
         Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(playlist.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)

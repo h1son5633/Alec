@@ -33,7 +33,8 @@ private data class MainSourceArtworkColorBucket(
 )
 
 private object MainSourceHomePaletteCache {
-    private val values = object : LruCache<String, List<Color>>(64) {}
+    // 每条只是 2 个颜色，扩到 128 条减少信息流来回滚时的重复提取。
+    private val values = object : LruCache<String, List<Color>>(128) {}
 
     fun get(key: String): List<Color>? = synchronized(values) { values.get(key) }
 
@@ -86,15 +87,22 @@ internal fun extractMainSourceHomeArtworkColors(bitmap: Bitmap): List<Color> {
             bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
         else bitmap
     }.getOrDefault(bitmap)
-    val stepX = (source.width / 48).coerceAtLeast(1)
-    val stepY = (source.height / 27).coerceAtLeast(1)
+    // 先缩到宽 96 再批量读像素：缩放做面积平均（比隔点抽样更准），
+    // getPixels 一次读完替代上千次 getPixel 调用。分桶算法不变。
+    val sampled = if (source.width <= 96) source else runCatching {
+        Bitmap.createScaledBitmap(source, 96, (source.height * 96 / source.width).coerceAtLeast(1), true)
+    }.getOrDefault(source)
+    val stepX = (sampled.width / 48).coerceAtLeast(1)
+    val stepY = (sampled.height / 27).coerceAtLeast(1)
     val buckets = HashMap<Int, MainSourceArtworkColorBucket>()
     runCatching {
+        val pixels = IntArray(sampled.width * sampled.height)
+        sampled.getPixels(pixels, 0, sampled.width, 0, 0, sampled.width, sampled.height)
         var y = 0
-        while (y < source.height) {
+        while (y < sampled.height) {
             var x = 0
-            while (x < source.width) {
-                val pixel = source.getPixel(x, y)
+            while (x < sampled.width) {
+                val pixel = pixels[y * sampled.width + x]
                 if (android.graphics.Color.alpha(pixel) >= 180) {
                     val red = android.graphics.Color.red(pixel)
                     val green = android.graphics.Color.green(pixel)
@@ -118,7 +126,11 @@ internal fun extractMainSourceHomeArtworkColors(bitmap: Bitmap): List<Color> {
             }
             y += stepY
         }
-    }.getOrElse { return emptyList() }
+    }.getOrElse {
+        if (sampled !== source) sampled.recycle()
+        return emptyList()
+    }
+    if (sampled !== source) sampled.recycle()
 
     val selected = mutableListOf<Color>()
     buckets.values.sortedByDescending { bucket ->

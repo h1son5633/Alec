@@ -9,8 +9,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.File
@@ -19,11 +24,24 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal object ArtworkRepository {
     private const val MAX_ARTWORK_SIDE = 768
+    /** 封面分档：列表行小图（52dp）/ 常规行与小卡（62~64dp）/ 中卡（80dp、头像），详情与播放页仍用 768。 */
+    const val THUMBNAIL_MAX_SIDE = 192
+    const val SMALL_MAX_SIDE = 256
+    const val MEDIUM_MAX_SIDE = 384
     private const val LOG_TAG = "MusicOneArtwork"
-    private val cache = object : LruCache<String, Bitmap>(16 * 1024) {
+    // 内存缓存按堆内存定：取 maxMemory 的 1/8，夹在 16~64MB。原固定 16MB 只装得下约 13 张
+    // 768 封面（RGB_565 约 1.1MB/张），歌单来回滚就反复淘汰重解码；64MB 上限防低内存机被挤爆，
+    // 16MB 下限保证小堆设备不比原来更差。分档后小图一张约 72KB，命中率提升更明显。
+    private val cache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 8 / 1024).toInt().coerceIn(16 * 1024, 64 * 1024),
+    ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
     private val locks = ConcurrentHashMap<String, Mutex>()
+    // 网络并发上限：同一时刻最多 6 张封面在下载，滚动刷出一屏行时不再瞬间打满连接与带宽；
+    // 磁盘命中不占名额。预取另有更严的 2 路上限（见 prefetch），不会把可见行挤到后面。
+    private val downloadLimit = Semaphore(6)
+    private val prefetchLimit = Semaphore(2)
     fun clearMemory() { synchronized(cache) { cache.evictAll() }; ArtistAvatarCache.clear() }
 
     fun peek(imageUrl: String?, maxSide: Int = MAX_ARTWORK_SIDE): Bitmap? {
@@ -48,7 +66,8 @@ internal object ArtworkRepository {
         val source = imageUrl.normalizedArtworkUrl() ?: return null
         peek(source, maxSide)?.let { return it }
         return withContext(Dispatchers.IO) {
-            val bytes = MusicDiskCache.get(context).read("artwork:$source")
+            val disk = MusicDiskCache.get(context)
+            val bytes = disk.read(diskKey(source, maxSide)) ?: disk.read("artwork:$source")
             val bitmap = bytes?.let { decodeArtwork(it, maxSide) }
             if (bitmap != null) {
                 bitmap.prepareToDraw()
@@ -76,9 +95,13 @@ internal object ArtworkRepository {
                 if (source.startsWith("file:")) {
                     loadLocalFile(source, maxSide)
                 } else {
-                    val stored = if (forceRefresh) null else MusicDiskCache.available()?.read("artwork:$source")
+                    val disk = MusicDiskCache.available()
+                    val stored = if (forceRefresh) null
+                        else disk?.read(diskKey(source, maxSide)) ?: disk?.read("artwork:$source")
                     stored?.let { decodeArtwork(it, maxSide) }
-                        ?: download(source, maxSide, artworkPlainHttpFallback(imageUrl, source))
+                        ?: downloadLimit.withPermit {
+                            download(source, maxSide, artworkPlainHttpFallback(imageUrl, source))
+                        }
                 }
             }
             if (bitmap != null) synchronized(cache) { cache.put(key, bitmap) }
@@ -96,7 +119,8 @@ internal object ArtworkRepository {
 
     private fun download(imageUrl: String, maxSide: Int, plainHttpFallback: String? = null): Bitmap? {
         var lastFailure: Throwable? = null
-        (artworkDownloadCandidates(imageUrl) + listOfNotNull(plainHttpFallback)).distinct().forEach { candidate ->
+        (listOfNotNull(artworkSizedUrl(imageUrl, maxSide)) + artworkDownloadCandidates(imageUrl) +
+                listOfNotNull(plainHttpFallback)).distinct().forEach { candidate ->
             val bitmap = runCatchingCancellable { downloadCandidate(candidate, maxSide, imageUrl) }
                 .onFailure { lastFailure = it }
                 .getOrNull()
@@ -124,7 +148,7 @@ internal object ArtworkRepository {
             }
         }.getInputStream().use { input ->
             val bytes = input.readBytes()
-            decodeArtwork(bytes, maxSide)?.also { MusicDiskCache.available()?.write("artwork:$cacheUrl", bytes) }
+            decodeArtwork(bytes, maxSide)?.also { MusicDiskCache.available()?.write(diskKey(cacheUrl, maxSide), bytes) }
         }
     }
 
@@ -150,6 +174,27 @@ internal object ArtworkRepository {
         if (scaled !== decoded) decoded.recycle()
         return scaled
     }
+
+    /**
+     * 预热/邻近预取：只补内存里没有的图，最多 2 路并行且仍受下载总上限约束，
+     * 可见行自己的加载永远优先。失败静默，行真正显示时会按原链路重试。
+     */
+    suspend fun prefetch(imageUrls: List<String?>, maxSide: Int) = coroutineScope {
+        imageUrls.mapNotNull { it.normalizedArtworkUrl() }.distinct()
+            .filter { peek(it, maxSide) == null }
+            .map { url ->
+                async(Dispatchers.IO) {
+                    prefetchLimit.withPermit {
+                        runCatchingCancellable { load(url, maxSide = maxSide)?.prepareToDraw() }
+                    }
+                }
+            }.awaitAll()
+        Unit
+    }
+
+    // 磁盘键带尺寸档：小图字节不能冒充大图存进同一键，否则播放页会解出糊图。
+    // 旧键 artwork:<url> 只读不写，存量缓存继续可用。
+    private fun diskKey(source: String, maxSide: Int): String = "artwork:$maxSide:$source"
 
     private fun memoryKey(source: String, maxSide: Int): String = "$maxSide|$source"
 }

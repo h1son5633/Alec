@@ -61,6 +61,7 @@ internal fun MusicTrackRow(
             RemoteArtwork(
                 track.artworkUrl, track.artworkStart, track.artworkEnd, track.artworkMark,
                 Modifier.fillMaxSize(), 28.sp, RoundedCornerShape(16.dp),
+                maxSide = ArtworkRepository.SMALL_MAX_SIDE,
             )
             TrackPlaybackArtworkIndicator(
                 current = current,

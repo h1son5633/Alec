@@ -33,7 +33,8 @@ internal fun ArtistAlbumList(
             Row(Modifier.fillMaxWidth().clickable { navigation?.open(EntityTarget.Album(album), sourceKey = "artist-album:${album.id}") }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 RemoteArtwork(album.artworkUrl, album.artworkStart, album.artworkEnd, album.artworkMark,
-                    Modifier.size(80.dp).entityArtworkAnchor("artist-album:${album.id}", 12f), 30.sp, RoundedCornerShape(12.dp))
+                    Modifier.size(80.dp).entityArtworkAnchor("artist-album:${album.id}", 12f), 30.sp, RoundedCornerShape(12.dp),
+                    maxSide = ArtworkRepository.MEDIUM_MAX_SIDE)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     Text(album.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                     Text(album.description, style = MaterialTheme.typography.bodySmall,

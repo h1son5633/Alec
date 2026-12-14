@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
@@ -163,7 +164,8 @@ internal fun AccountAvatar(account: MusicAccount?, size: Dp, modifier: Modifier 
     val avatarModifier = if (account == null && entry != null) modifier.then(
         Modifier.clickable(onClick = entry)) else modifier
     val shape = androidx.compose.foundation.shape.CircleShape
-    val bitmap by rememberArtworkBitmap(account?.avatarUrl)
+    val bitmap by rememberArtworkBitmap(account?.avatarUrl,
+        maxSide = if (size <= 72.dp) ArtworkRepository.SMALL_MAX_SIDE else ArtworkRepository.MEDIUM_MAX_SIDE)
     if (bitmap != null) {
         Image(
             bitmap = bitmap!!.asImageBitmap(),

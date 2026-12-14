@@ -52,6 +52,15 @@ internal fun LazyListScope.playlistTrackItems(
 ) {
     val rows = searchResults?.rows ?: playlist.tracks.map(::PlaylistSearchRow)
     item("playlist-tracks-divider") {
+        // 打开歌单先预热前 16 首封面（小图档），首屏行组合时多半已在内存；入场策略只读缓存/
+        // 禁止加载时不抢跑，策略放行后 effect 以策略为键重跑。预取自带 2 路上限，不挤可见行。
+        val entrance = LocalArtworkEntrancePolicy.current
+        val warmUrls = rows.take(16).map { it.track.artworkUrl }
+        LaunchedEffect(playlist.id, warmUrls, entrance.loadingAllowed, entrance.cacheOnly) {
+            if (entrance.loadingAllowed && !entrance.cacheOnly) {
+                ArtworkRepository.prefetch(warmUrls, ArtworkRepository.THUMBNAIL_MAX_SIDE)
+            }
+        }
         PlaylistSelectionToolbar(loadAll = selectionLoadAll)
         HorizontalDivider(Modifier.padding(horizontal = horizontalPadding).playlistDetailReveal(), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .1f))
     }
@@ -72,6 +81,19 @@ internal fun LazyListScope.playlistTrackItems(
     }
     itemsIndexed(rows, key = { _, row -> row.track.id }, contentType = { _, _ -> "playlist-track" }) { index, row ->
         val track = row.track
+        // 邻近预取：每 4 行触发一次，提前备好后面 12 首的小图，滚动到时直接命中内存；
+        // 已缓存的会被 prefetch 内部过滤，重复触发几乎零成本。
+        if (index % 4 == 0) {
+            val entrance = LocalArtworkEntrancePolicy.current
+            LaunchedEffect(playlist.id, index, entrance.loadingAllowed, entrance.cacheOnly) {
+                if (entrance.loadingAllowed && !entrance.cacheOnly) {
+                    ArtworkRepository.prefetch(
+                        rows.subList(index + 1, minOf(index + 13, rows.size)).map { it.track.artworkUrl },
+                        ArtworkRepository.THUMBNAIL_MAX_SIDE,
+                    )
+                }
+            }
+        }
         // 渐进第一页的占位歌曲：与正式行同 key、同位置，只显示序号与加载态，不可点播；
         // 补齐后正式行按同一 key 原位替换，列表不跳位不重排。
         if (track.isPendingTrackDetail) {
@@ -195,7 +217,8 @@ internal fun PlaylistTrackRow(
         ).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp)) {
                 RemoteArtwork(track.artworkUrl, track.artworkStart, track.artworkEnd, track.artworkMark,
-                    Modifier.fillMaxSize(), 23.sp, RoundedCornerShape(16.dp))
+                    Modifier.fillMaxSize(), 23.sp, RoundedCornerShape(16.dp),
+                    maxSide = ArtworkRepository.THUMBNAIL_MAX_SIDE)
                 TrackPlaybackArtworkIndicator(
                     current = current,
                     playing = playing,

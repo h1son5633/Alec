@@ -170,6 +170,7 @@ private fun MainSourceSimilarSongRow(
                 Modifier.fillMaxSize(),
                 25.sp,
                 RoundedCornerShape(15.dp),
+                maxSide = ArtworkRepository.SMALL_MAX_SIDE,
             )
             TrackPlaybackArtworkIndicator(
                 current = current,
