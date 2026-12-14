@@ -136,9 +136,11 @@ internal fun RecommendationDestination(
         val sorted = remember(playlist, sort.value) {
             playlist.copy(tracks = sortedPlaylistTracks(playlist.tracks, sort.value))
         }
-        val contentActivation = rememberPlaylistContentActivation(playlist.id, navigation.motion)
+        val contentActivation = rememberPlaylistContentActivation(playlist.id, navigation.motion,
+            EntityContentEarlyProgress)
         val dataEntrance = androidx.compose.runtime.key(playlist.id) {
-            rememberEntityDataEntrance(paging.page != null || playlist.tracks.isNotEmpty())
+            rememberEntityDataEntrance(paging.page != null || playlist.tracks.isNotEmpty(),
+                mounted = contentActivation.mounted)
         }
         val sourceFavorites = com.musicone.sourceintegration.SourcePackageController.get(context)
             .running(playlist.source.id)?.entry?.favorites

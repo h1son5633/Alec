@@ -4,7 +4,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
 /** 页面转场指定真实时长，展开舒展、返回利落。 */
-internal val PlaylistEnterAnimation = tween<Float>(420, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
+internal val PlaylistEnterAnimation = tween<Float>(210, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
 internal val PlaylistReturnAnimation = tween<Float>(320, easing = CubicBezierEasing(.2f, 0f, 0f, 1f))
 internal val PlaylistGestureSettlementAnimation = spring<Float>(
     dampingRatio = 1f, stiffness = 420f, visibilityThreshold = 0.0001f,

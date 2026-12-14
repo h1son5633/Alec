@@ -19,7 +19,7 @@ internal fun AiPlaylistDetailRoute(playlist: MusicPlaylist, controller: AiAssist
     motion: PageMotion, onBack: () -> Unit) {
     val playback = controller.playbackState?.collectAsStateWithLifecycle()?.value ?: MusicOneUiState()
     val favorites = LocalMusicFavorites.current
-    val activation = rememberPlaylistContentActivation(playlist.id, motion)
+    val activation = rememberPlaylistContentActivation(playlist.id, motion, EntityContentEarlyProgress)
     val entrance = remember(activation) { { activation.entrance.value } }
     var sort by remember(playlist.id) { mutableStateOf(PlaylistSort.ADDED_DESC) }
     val displayed = remember(playlist, sort) { playlist.copy(tracks = sortedPlaylistTracks(playlist.tracks, sort)) }

@@ -29,10 +29,10 @@ internal class PlaylistContentActivation(initiallyActivated: Boolean) {
 
 internal val LocalPlaylistContentEntrance = staticCompositionLocalOf<() -> Float> { { 1f } }
 
-/** 歌手、专辑页在展开进度到九成时提前挂载内容；歌单页仍等展开结束。 */
+/** 歌单、歌手、专辑页在展开进度到九成时提前挂载内容，reveal 与飞入尾段重叠。 */
 internal const val EntityContentEarlyProgress = .9f
 
-/** 首次展开期间只挂载转场骨架；请求照常立即执行，终点后一帧再挂载真实列表。 */
+/** 首次展开期间只挂载转场骨架；请求照常立即执行，提前挂载或终点后一帧挂载真实列表。 */
 @Composable
 internal fun rememberPlaylistContentActivation(playlistId: String, motion: PageMotion,
     earlyProgress: Float? = null): PlaylistContentActivation {
