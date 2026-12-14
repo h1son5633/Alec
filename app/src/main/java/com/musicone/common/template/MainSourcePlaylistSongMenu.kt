@@ -211,10 +211,16 @@ internal fun MainSourcePlaylistSongMenuHost(
                 }
             }
             LaunchedEffect(menu.choosing) {
-                if (openedAsChoosing) levelProgress.snapTo(1f)
+                // 关闭落下时 finishClose 已复位 choosing：此时只归零层级进度，绝不走
+                // openedAsChoosing 的 snapTo(1) 或缩回补间，杜绝下次打开的幽灵子卡。
+                if (!menu.expanded) levelProgress.snapTo(0f)
+                else if (openedAsChoosing) levelProgress.snapTo(1f)
                 else if (menu.choosing) levelProgress.animateTo(1f,
                     if (reduceMotion) snap() else spring(dampingRatio = .86f, stiffness = 380f))
-                else levelProgress.animateTo(0f, if (reduceMotion) snap() else tween(340))
+                // 缩回与展开同规格弹簧（FlClash 进退同弹簧）：原 tween(340) 起步迟滞、
+                // 与展开跟手感不一致，且展开中途点回仍走满时长爬行。
+                else levelProgress.animateTo(0f,
+                    if (reduceMotion) snap() else spring(dampingRatio = .86f, stiffness = 380f))
             }
 
             val darkMenu = MaterialTheme.colorScheme.surface.luminance() < .5f
@@ -244,7 +250,7 @@ internal fun MainSourcePlaylistSongMenuHost(
             LaunchedEffect(menu.expanded) {
                 // 打开即预热「添加到」目标歌单（open() 内部已先行触发，这里兜底其他展开路径；
                 // 预热内部有在途去重，不会重复加载）。
-                if (menu.expanded) menu.prefetchTargets() else addRowRect = Rect.Zero
+                if (menu.expanded) menu.prefetchTargets() else { addRowRect = Rect.Zero; levelProgress.snapTo(0f) }
             }
             val cardWidth = if (geometrySize.width > 0) with(density) { geometrySize.width.toDp() } else maxCardWidth
             val cardHeight = if (geometrySize.height > 0) with(density) { geometrySize.height.toDp() }
@@ -517,10 +523,27 @@ internal fun MainSourcePlaylistSongMenuHost(
                                 (rowRect.top - eightPx).coerceIn(topMarginPx - yPx,
                                     (usableHpx - childTargetHpx - topMarginPx - yPx).coerceAtLeast(topMarginPx - yPx))
                             }
-                            val curXpx = rowRect.left + (childTargetXpx - rowRect.left) * level
-                            val curYpx = rowRect.top + (childTargetYpx - rowRect.top) * level
-                            val curWpx = rowRect.width + (childTargetWpx - rowRect.width) * level
-                            val curHpx = rowRect.height + (childTargetHpx - rowRect.height) * level
+                            // 落点对齐：rowRect 是布局坐标，不含父卡 1−.05·level 的缩放，
+                            // 而子卡是父卡缩放层的兄弟节点、不跟着缩——直接插值到 rowRect
+                            // 会让缩回全程子卡标题与父行错位（行在边缘时横向可差约 7dp），
+                            // 只在 level=0 那一帧重合，而那一帧子卡恰好卸载。先把 rowRect
+                            // 按父卡中心（缩放层默认 transformOrigin 为卡中心）与当前缩放
+                            // 变换成父行的视觉矩形，再以它为插值起点：level=0 时缩放为 1、
+                            // 起点即 rowRect，level=1 时终点不变，中间全程与父行对齐。
+                            val parentScale = 1f - .05f * level
+                            val cardCenterXpx = cardWpx / 2f
+                            val cardCenterYpx = cardSize.height / 2f
+                            val startLeftpx = cardCenterXpx + (rowRect.left - cardCenterXpx) * parentScale
+                            val startToppx = cardCenterYpx + (rowRect.top - cardCenterYpx) * parentScale
+                            val startWpx = rowRect.width * parentScale
+                            val startHpx = rowRect.height * parentScale
+                            val curXpx = startLeftpx + (childTargetXpx - startLeftpx) * level
+                            val curYpx = startToppx + (childTargetYpx - startToppx) * level
+                            val curWpx = startWpx + (childTargetWpx - startWpx) * level
+                            val curHpx = startHpx + (childTargetHpx - startHpx) * level
+                            // 子卡标题行与底板随层级末段淡出：原先全程不透明，缩回末段粗体
+                            // 「添加到歌单」压在父卡「添加到」上双字重影，level=0 卸载时啪地消失。
+                            val childChromeAlpha = (level / .25f).coerceIn(0f, 1f)
                             // 子卡同在父级非均匀缩放层内（缩回时最明显），圆角做与
                             // liveCardShape 相同的反补偿：屏幕半径 (16+8*level)dp
                             // 除以当前 scaleX/scaleY，shadow/背景/裁剪共用一份。
@@ -556,8 +579,10 @@ internal fun MainSourcePlaylistSongMenuHost(
                                 Box(Modifier.songMenuOverlay(
                                         with(density) { curXpx.toDp() }, with(density) { curYpx.toDp() },
                                         with(density) { curWpx.toDp() }, with(density) { curHpx.toDp() })
-                                    .shadow(12.dp, childShape, ambientColor = shadowColor, spotColor = shadowColor)
-                                    .background(childBackground, childShape)
+                                    .shadow(12.dp, childShape,
+                                        ambientColor = shadowColor.copy(alpha = shadowColor.alpha * childChromeAlpha),
+                                        spotColor = shadowColor.copy(alpha = shadowColor.alpha * childChromeAlpha))
+                                    .background(childBackground.copy(alpha = childBackground.alpha * childChromeAlpha), childShape)
                                     .clip(childShape))
                                 // 内容：按最终尺寸只测一次，右缘与窗口右缘对齐放置（生长轨迹与旧实现
                                 // 逐点一致），绘制期用 clipRect 只露出当前窗口——动画期间歌单行零重测、
@@ -574,13 +599,21 @@ internal fun MainSourcePlaylistSongMenuHost(
                                     .songMenuPointerLock(chromeMoving || levelProgress.isRunning)
                                     .clickable(remember { MutableInteractionSource() }, null) {}) {
                                     Column(Modifier.fillMaxSize()) {
-                                        SongMenuChoosingHeader(menu, arrowRotation = 90f * level)
-                                        SongMenuDivider()
+                                        Column(Modifier.graphicsLayer { alpha = childChromeAlpha }) {
+                                            SongMenuChoosingHeader(menu, arrowRotation = 90f * level)
+                                            SongMenuDivider()
+                                        }
                                         Column(Modifier.weight(1f)
                                             .songMenuPointerLock(chromeMoving || levelProgress.isRunning)
                                             .verticalScroll(rememberScrollState(), flingBehavior = fling.behavior)
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
-                                            .graphicsLayer { alpha = ((level - .05f) / .35f).coerceIn(0f, 1f) }) {
+                                            // 内容 alpha 分方向：展开保持原公式（窗口还小时淡入、
+                                            // 随窗口长大被揭示）；缩回改靠前相位，内容在窗口还大时
+                                            // 先淡掉、窗口再空缩回行，不再被 clipRect 硬切着挤。
+                                            .graphicsLayer {
+                                                alpha = if (menu.choosing) ((level - .05f) / .35f).coerceIn(0f, 1f)
+                                                    else ((level - .35f) / .45f).coerceIn(0f, 1f)
+                                            }) {
                                             SongMenuChoosingRows(menu, onChanged)
                                         }
                                     }

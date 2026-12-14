@@ -162,6 +162,9 @@ internal class MainSourcePlaylistSongMenuState(
         val action = afterClose
         afterClose = null
         closing = false
+        // 从三级直接关闭时 choosing 仍为 true：不复位的话下次 open() 置 false 会触发
+        // 宿主层级缩回动画，在打开中的菜单上闪一张幽灵子卡。
+        choosing = false
         expanded = false
         action?.invoke()
     }
