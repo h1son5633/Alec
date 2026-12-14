@@ -1,8 +1,11 @@
 package com.musicone
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -172,24 +175,38 @@ internal fun BottomCapsule(
         val selectedColor = navigationCapsuleSelectionColor(
             neutral, MaterialTheme.colorScheme.primaryContainer,
         )
+        // 底色/描边随背景亮度与沉浸态切换时加 160ms 线性过渡（与封面氛围背景切歌同规格），
+        // 不再硬切跳色；颜色取值与切换条件不变。
+        val containerColor by animateColorAsState(
+            // 深色背景时面板别压得太黑：沉浸面板的黑色罩层减半、普通深色底也降透明，让模糊后的背景透出来一些。
+            immersiveVisual?.let { if (it.useDarkForeground) it.panelColor else it.panelColor.copy(alpha = .16f) }
+                ?: if (dark) Color(0xFF242526).copy(alpha = .58f) else Color.White.copy(alpha = lightTint),
+            tween(durationMillis = 160, easing = LinearEasing), label = "导航胶囊底色",
+        )
+        val fallbackColor by animateColorAsState(
+            immersiveVisual?.panelColor
+                ?: if (dark) Color(0xFF242526) else Color(0xFFF3F4F6),
+            tween(durationMillis = 160, easing = LinearEasing), label = "导航胶囊兜底色",
+        )
+        val borderColor by animateColorAsState(
+            immersiveVisual?.panelBorder ?: when {
+                dark -> Color.White.copy(alpha = .16f)
+                rowStyle -> Color(0xFFE0E2E6)
+                else -> Color.White.copy(alpha = .72f)
+            },
+            tween(durationMillis = 160, easing = LinearEasing), label = "导航胶囊描边",
+        )
         MusicOneBackdropGlass(
             backdropLayer = backdropLayer,
             backdropBounds = backdropBounds,
             modifier = Modifier.width(metrics.width),
             shape = RoundedCornerShape(metrics.outerRadius),
             blurRadius = if (rowStyle) 18.dp else 20.dp,
-            // 深色背景时面板别压得太黑：沉浸面板的黑色罩层减半、普通深色底也降透明，让模糊后的背景透出来一些。
-            containerColor = immersiveVisual?.let { if (it.useDarkForeground) it.panelColor else it.panelColor.copy(alpha = .16f) }
-                ?: if (dark) Color(0xFF242526).copy(alpha = .58f) else Color.White.copy(alpha = lightTint),
-            fallbackColor = immersiveVisual?.panelColor
-                ?: if (dark) Color(0xFF242526) else Color(0xFFF3F4F6),
+            containerColor = containerColor,
+            fallbackColor = fallbackColor,
             border = androidx.compose.foundation.BorderStroke(
                 if (rowStyle) 1.dp else .8.dp,
-                immersiveVisual?.panelBorder ?: when {
-                    dark -> Color.White.copy(alpha = .16f)
-                    rowStyle -> Color(0xFFE0E2E6)
-                    else -> Color.White.copy(alpha = .72f)
-                },
+                borderColor,
             ),
         ) {
             Box(

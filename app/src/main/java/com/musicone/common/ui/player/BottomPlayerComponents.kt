@@ -1,5 +1,8 @@
 package com.musicone
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -14,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -94,10 +98,26 @@ private fun MiniPlayerSurface(
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     val dark = MaterialTheme.colorScheme.background.luminance() < .3f
-    val borderColor = immersiveVisual?.panelBorder
-        ?: if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6)
-    val handoff = LocalPlayerControlHandoff.current
     val barStyle = LocalBottomBarStyle.current
+    // 底色/描边随背景亮度与沉浸态切换时加 160ms 线性过渡（与封面氛围背景切歌同规格），
+    // 不再硬切跳色；颜色取值与切换条件不变。
+    val borderColor by animateColorAsState(
+        immersiveVisual?.panelBorder
+            ?: if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6),
+        tween(durationMillis = 160, easing = LinearEasing), label = "迷你播放条描边",
+    )
+    val containerColor by animateColorAsState(
+        // 与导航胶囊一致：深色背景时罩层减淡，让背景透出来一些，不要压成纯黑。
+        immersiveVisual?.let { if (it.useDarkForeground) it.panelColor else it.panelColor.copy(alpha = .16f) }
+            ?: if (dark) Color(0xFF242526).copy(alpha = .58f) else Color.White.copy(alpha = barStyle.lightTint),
+        tween(durationMillis = 160, easing = LinearEasing), label = "迷你播放条底色",
+    )
+    val fallbackColor by animateColorAsState(
+        immersiveVisual?.panelColor
+            ?: if (dark) Color(0xFF242526) else Color(0xFFF6F7F8),
+        tween(durationMillis = 160, easing = LinearEasing), label = "迷你播放条兜底色",
+    )
+    val handoff = LocalPlayerControlHandoff.current
     val direction = LocalLayoutDirection.current
     SideEffect { handoff?.observeInk("surfaceBorder", borderColor) }
     androidx.compose.runtime.CompositionLocalProvider(LocalMiniPlayerGlassSampling provides
@@ -109,11 +129,8 @@ private fun MiniPlayerSurface(
             .padding(horizontal = 12.dp, vertical = MiniPlayerLayoutMetrics.outerPadding).then(modifier),
         shape = RoundedCornerShape(barStyle.surfaceCorner),
         blurRadius = 18.dp,
-        // 与导航胶囊一致：深色背景时罩层减淡，让背景透出来一些，不要压成纯黑。
-        containerColor = immersiveVisual?.let { if (it.useDarkForeground) it.panelColor else it.panelColor.copy(alpha = .16f) }
-            ?: if (dark) Color(0xFF242526).copy(alpha = .58f) else Color.White.copy(alpha = barStyle.lightTint),
-        fallbackColor = immersiveVisual?.panelColor
-            ?: if (dark) Color(0xFF242526) else Color(0xFFF6F7F8),
+        containerColor = containerColor,
+        fallbackColor = fallbackColor,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             borderColor,

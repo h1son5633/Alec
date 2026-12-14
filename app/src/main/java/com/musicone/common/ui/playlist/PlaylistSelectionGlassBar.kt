@@ -2,6 +2,9 @@ package com.musicone
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,17 +72,31 @@ internal fun PlaylistSelectionGlassBar(request: PlaylistSelectionBarRequest, bac
     val style = LocalBottomBarStyle.current
     val dark = MaterialTheme.colorScheme.background.luminance() < .3f
     val allIds = request.allIds
+    // 与导航胶囊/迷你播放条同一套：底色/描边切换加 160ms 线性过渡，不硬切跳色；
+    // 颜色取值与切换条件不变。
+    val containerColor by animateColorAsState(
+        immersiveVisual?.panelColor
+            ?: if (dark) Color(0xFF242526).copy(alpha = .82f) else Color.White.copy(alpha = style.lightTint),
+        tween(durationMillis = 160, easing = LinearEasing), label = "多选操作条底色",
+    )
+    val fallbackColor by animateColorAsState(
+        immersiveVisual?.panelColor ?: if (dark) Color(0xFF242526) else Color(0xFFF3F4F6),
+        tween(durationMillis = 160, easing = LinearEasing), label = "多选操作条兜底色",
+    )
+    val borderColor by animateColorAsState(
+        immersiveVisual?.panelBorder
+            ?: if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6),
+        tween(durationMillis = 160, easing = LinearEasing), label = "多选操作条描边",
+    )
     MusicOneBackdropGlass(
         backdropLayer = backdropLayer,
         backdropBounds = backdropBounds,
         modifier = modifier.widthIn(max = 520.dp).fillMaxWidth(),
         shape = RoundedCornerShape(style.surfaceCorner),
         blurRadius = 18.dp,
-        containerColor = immersiveVisual?.panelColor
-            ?: if (dark) Color(0xFF242526).copy(alpha = .82f) else Color.White.copy(alpha = style.lightTint),
-        fallbackColor = immersiveVisual?.panelColor ?: if (dark) Color(0xFF242526) else Color(0xFFF3F4F6),
-        border = BorderStroke(1.dp, immersiveVisual?.panelBorder
-            ?: if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6)),
+        containerColor = containerColor,
+        fallbackColor = fallbackColor,
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SelectionTextAction("取消", !selection.busy) { selection.close() }
