@@ -156,6 +156,13 @@ internal class NeteasePackageState(val environment: SourceEnvironment) : AutoClo
     }
     fun takePendingFirstPage(playlist: NeteasePlaylist): NeteaseFirstPagePreview? = pendingFirstPages.remove(playlistCacheKey(playlist))
 
+    /** 曲目第一页缓存与挂起预览一并失效：手动刷新曲库后，再进歌单必须重拉第一页，
+     *  否则 5 分钟内取消点赞/删歌仍显示旧曲目与旧数目（宿主磁盘缓存的新鲜度判定也靠这页核对）。 */
+    fun invalidatePlaylistTrackCache() {
+        playlistCache.clear()
+        pendingFirstPages.clear()
+    }
+
     fun check(expected: Long = revision.get()) { if (closed || revision.get() != expected) throw CancellationException("网易云任务已失效") }
     fun credential(): String = preferences.getString("session_netease_credential", "").orEmpty()
     fun deviceId(): String = preferences.getString("session_netease_device_id", "").orEmpty().ifBlank {
@@ -196,7 +203,7 @@ internal class NeteasePackageState(val environment: SourceEnvironment) : AutoClo
         snapshotRestoreAttempted = false
         homePlaylists.clear(); homeTracks.clear(); library.clear(); homePage = 0
         searchTracks = emptyList(); selectedPlaylist = null; playlistPage = null
-        playlistCache.clear()
+        invalidatePlaylistTrackCache()
         dataRevision = revision.get()
     }
     fun open(destination: String) { navigation.open(destination); message = null }
@@ -231,6 +238,9 @@ internal class NeteasePackageState(val environment: SourceEnvironment) : AutoClo
     }
     fun refreshLibrary(): Job {
         check()
+        // 刷新曲库即声明歌单内容可能已变（数目/取消点赞/删歌）：先失效曲目第一页缓存，
+        // 再重拉歌单列表；之后进任一歌单都重拉第一页，不再吃 5 分钟旧缓存。
+        invalidatePlaylistTrackCache()
         restoreHomeSnapshotIfNeeded()
         val expected = revision.get(); val cookie = credential(); val user = account?.userId.orEmpty()
         return library.start(scope, expected, revision::get) {
