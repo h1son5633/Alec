@@ -20,6 +20,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -197,28 +201,11 @@ private fun Modifier.neteaseHomeEdgeLayout(edgeInset: Dp): Modifier =
             owner.myPlaylistsLoading -> Text("正在加载我的歌单…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             owner.myPlaylistsError != null -> Text(owner.myPlaylistsError ?: "我的歌单加载失败",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            else -> {
-                // 内容宽度小胶囊、左对齐，材质与标题行右上角加号按钮同款玻璃，不再横贯全宽。
-                val dark = MaterialTheme.colorScheme.background.luminance() < .3f
-                val base = if (dark) Color(0xFF242526) else Color.White
-                val glassVisual = visual.takeIf { it.bitmap != null }
-                Box {
-                    if (glassVisual != null) NeteaseGlassFill(glassVisual, RoundedCornerShape(50),
-                        base.copy(alpha = .55f), Modifier.matchParentSize())
-                    Button(onClick = onAddClick,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (glassVisual != null) Color.Transparent else base.copy(alpha = .55f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6)),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)) {
-                        Icon(Icons.Default.Add, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("添加你的第一个歌单", fontSize = 13.sp)
-                    }
-                }
+            else -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onAddClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                Text("添加你的第一个歌单", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -242,38 +229,57 @@ private fun Modifier.neteaseHomeEdgeLayout(edgeInset: Dp): Modifier =
     }
 }
 
-/** 货架选择器：列出账号在网易云已建的全部歌单，点选切换上架/下架（只动首页货架，不动云端）。 */
+/** 货架选择器：列出账号在网易云已建的全部歌单，点选切换上架/下架（只动首页货架，不动云端）。
+ * 形态照歌曲 ⋯ 菜单卡：最大宽 280dp（屏宽 72% 与 280dp 取小）、圆角 24dp、深色 #242526 /
+ * 浅色 #F6F7F8 半透底 + 1dp 细边；不用 AlertDialog 的近全宽大卡，窗口压暗降到 0.06，
+ * 背景基本不变黑，点空白/返回仍可关闭。 */
 @Composable private fun NeteaseShelfPickerDialog(owner: NeteasePackageState, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { owner.ensureLibrary() }
     val mine = owner.myPlaylists
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择要放到首页的歌单") },
-        text = {
-            when {
-                mine.isNotEmpty() -> androidx.compose.foundation.lazy.LazyColumn(
-                    Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    items(mine, key = { it.id }) { playlist ->
-                        val onShelf = owner.isOnHomeShelf(playlist)
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .clickable { owner.toggleHomeShelf(playlist) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(playlist.title, Modifier.weight(1f), fontSize = 14.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (onShelf) Icon(Icons.Default.Check, "已在首页", Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.primary)
+    val dark = MaterialTheme.colorScheme.background.luminance() < .3f
+    Dialog(onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Compose Dialog 无 scrim alpha 参数，改窗口 dimAmount：默认约 0.32 压黑明显，降到 0.06。
+        val view = LocalView.current
+        SideEffect { (view.parent as? DialogWindowProvider)?.window?.setDimAmount(.06f) }
+        Surface(
+            modifier = Modifier.fillMaxWidth(.72f).widthIn(max = 280.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = (if (dark) Color(0xFF242526) else Color(0xFFF6F7F8)).copy(alpha = .94f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6)),
+            shadowElevation = 16.dp,
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text("选择要放到首页的歌单", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                when {
+                    mine.isNotEmpty() -> androidx.compose.foundation.lazy.LazyColumn(
+                        Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        items(mine, key = { it.id }) { playlist ->
+                            val onShelf = owner.isOnHomeShelf(playlist)
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { owner.toggleHomeShelf(playlist) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(playlist.title, Modifier.weight(1f), fontSize = 14.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (onShelf) Icon(Icons.Default.Check, "已在首页", Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
+                    owner.myPlaylistsLoading -> Text("正在加载你的歌单…", fontSize = 13.sp)
+                    else -> Text(owner.myPlaylistsError ?: "还没有可选择的歌单", fontSize = 13.sp)
                 }
-                owner.myPlaylistsLoading -> Text("正在加载你的歌单…", fontSize = 13.sp)
-                else -> Text(owner.myPlaylistsError ?: "还没有可选择的歌单", fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("完成") }
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
-    )
+        }
+    }
 }
 
 @Composable internal fun NeteaseSignedOut(owner: NeteasePackageState, message: String) {
