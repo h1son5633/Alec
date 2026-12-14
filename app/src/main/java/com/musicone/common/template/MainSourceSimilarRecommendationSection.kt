@@ -133,8 +133,23 @@ private fun MainSourceSimilarRecommendationContent(
                         favoritesEnabled = interactive && page == pagerState.settledPage &&
                             !pagerState.isScrollInProgress,
                     )
-                } ?: MainSourceSimilarLoadingGrid(columns)
+                } ?: MainSourceSimilarLoadingGrid(columns, invisible = true)
             }
         }
+    }
+}
+
+/**
+ * 音源包未就绪、还不知道是否支持相似推荐时的隐形占位：
+ * 高度与真实模块一致（标题行 56dp + 间距 12dp + 分页区），只留空白不画框，
+ * 内容到了原地出现，下面的模块不被顶动。
+ */
+@Composable
+internal fun MainSourceSimilarRecommendationPlaceholder(edgeInset: Dp = 0.dp) {
+    BoxWithConstraints(Modifier.fillMaxWidth().mainSourceRecommendationEdgeLayout(edgeInset)) {
+        val columns = mainSourceSimilarRecommendationColumns((maxWidth - edgeInset * 2).value)
+        val rows = mainSourceSimilarRecommendationRows(MAIN_SOURCE_SIMILAR_SIZE, columns)
+        val pagerHeight = (rows * 76 + (rows - 1).coerceAtLeast(0) * 8).dp
+        Spacer(Modifier.fillMaxWidth().height(56.dp + 12.dp + pagerHeight))
     }
 }

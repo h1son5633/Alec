@@ -212,11 +212,15 @@ internal fun Modifier.mainSourceRecommendationFavoriteMotion(motion: PageTitleMo
 }
 
 @Composable
-internal fun MainSourceSimilarLoadingGrid(columns: Int) {
+internal fun MainSourceSimilarLoadingGrid(columns: Int, invisible: Boolean = false) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         (0 until MAIN_SOURCE_SIMILAR_SIZE).chunked(columns).forEach { rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                rowItems.forEach { _ -> MainSourceSimilarLoadingRow(Modifier.weight(1f)) }
+                // 隐形占位：只留与真实行等高的空白，不画任何骨架框。
+                rowItems.forEach { _ ->
+                    if (invisible) Spacer(Modifier.weight(1f).height(76.dp))
+                    else MainSourceSimilarLoadingRow(Modifier.weight(1f))
+                }
                 repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
         }

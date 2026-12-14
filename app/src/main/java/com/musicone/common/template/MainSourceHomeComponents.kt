@@ -64,6 +64,8 @@ internal fun MainSourcePersonalizedCards(
     radioVisible: Boolean = true,
     modifier: Modifier = Modifier,
     radioEnabled: Boolean = true,
+    // 音源包未就绪、还不知道有没有电台时，先按有电台卡的版式留隐形位置，避免每日推荐卡突然变窄。
+    radioPlaceholder: Boolean = false,
     radioLabel: String = "猜你喜欢",
     radioColor: Long? = null,
     radioPaletteLight: List<Long> = emptyList(),
@@ -80,6 +82,7 @@ internal fun MainSourcePersonalizedCards(
             onClick = onDailyClick,
             modifier = Modifier.weight(1f),
         )
+        if (!radioEnabled && radioPlaceholder) Box(Modifier.weight(1f))
         if (radioEnabled) MainSourceRadioCard(
             active = radioActive,
             playing = radioPlaying,

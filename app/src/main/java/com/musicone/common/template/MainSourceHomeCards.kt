@@ -38,7 +38,7 @@ internal fun LazyStaggeredGridScope.mainSourceHomeItems(
     val refreshing = feed.refreshing
     if (feed.initialLoading) {
         item(key = "music-feed-initial-loading", span = StaggeredGridItemSpan.FullLine) {
-            MainSourceHomeLoadingShelf()
+            MainSourceHomeLoadingShelf(invisible = true)
         }
     }
     // 批量描述列表，避免每次追加都为全部历史卡片重新创建单项区间和闭包。

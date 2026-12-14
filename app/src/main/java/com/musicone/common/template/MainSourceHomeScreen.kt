@@ -54,7 +54,12 @@ internal fun MainSourceHomeScreen(
     actions: PlatformHomeActions,
     source: MusicSource = catalog.source ?: MusicSource.LOCAL,
 ) {
-    val sourceEntry = SourcePackageController.get(LocalContext.current).running(source.id)?.entry
+    val sourceController = SourcePackageController.get(LocalContext.current)
+    val sourceEntry = sourceController.running(source.id)?.entry
+    val sourceStartup by sourceController.startup.collectAsStateWithLifecycle()
+    // 音源包还在初始化、entry 未出现 = 未知（可能有电台/相似推荐），先隐形占位；
+    // 初始化完成仍无 entry，或 entry 明确不支持 = 确认没有，占位收起不留空白。
+    val sourceUnknown = source != MusicSource.LOCAL && sourceEntry == null && sourceStartup.initializing
     val similarViewModel: MainSourceSimilarRecommendationViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val similar by similarViewModel.state.collectAsStateWithLifecycle()
     val recentPlayViewModel: MainSourceRecentPlayViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
@@ -150,10 +155,16 @@ internal fun MainSourceHomeScreen(
                     onRadioClick = { viewModel.startSourceRadio(source.id) },
                     modifier = Modifier,
                     radioEnabled = sourceEntry?.radio != null,
+                    radioPlaceholder = sourceUnknown,
                     radioLabel = sourceEntry?.descriptor?.presentation?.radioLabel ?: "猜你喜欢",
                     radioColor = sourceEntry?.descriptor?.presentation?.radioColorArgb,
                     radioPaletteLight = sourceEntry?.descriptor?.presentation?.radioPaletteLight.orEmpty(),
                     radioPaletteDark = sourceEntry?.descriptor?.presentation?.radioPaletteDark.orEmpty(),
+                )
+            }
+            if (sourceUnknown) item(key = "similar-recent-play", span = StaggeredGridItemSpan.FullLine) {
+                MainSourceSimilarRecommendationPlaceholder(
+                    edgeInset = if (maxWidth < 600.dp) gutter else 0.dp,
                 )
             }
             if (sourceEntry?.discovery?.supportsSimilar == true) item(key = "similar-recent-play", span = StaggeredGridItemSpan.FullLine) {
