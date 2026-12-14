@@ -58,8 +58,16 @@ internal fun RecommendationScreen(
         val tablet = maxWidth >= 600.dp
         val collectionTopInset = playlistCollectionTopInset(tablet, showCollection)
         val density = LocalDensity.current
-        // 苹果式头部：封面内缩居中（约屏宽 64%），背景为封面取色渐变（PlaylistMotionHost 绘制）。
-        val coverHeight = maxWidth * .64f + 24.dp
+        // 宿主不一致：主宿主内容全屏、工具栏自己 statusBarsPadding；AI 路由内容已
+        // statusBarsPadding 并消费 inset，此处读到的就是 0，不会重复加。
+        val statusTopInset = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+        // 苹果式头部（逆向报告 §3.2）：封面左右 guideline 各 72dp（宽=屏宽−144dp），
+        // cover_art_top 10dp 位于 AppBar 之下——即悬浮工具栏（48dp 按钮+上下 12dp）底边再下 10dp。
+        val phoneCoverTop = statusTopInset + PlaylistToolbarButtonSize +
+            PlaylistToolbarVerticalPadding * 2 + 10.dp
+        val phoneCoverModifier = Modifier.fillMaxWidth().padding(horizontal = 72.dp).aspectRatio(1f)
+        // 搜索滚动估算用手机端封面 item 总高（顶距+封面边长）；平板走实测值，横屏不走此路。
+        val coverHeight = phoneCoverTop + (maxWidth - 144.dp).coerceAtLeast(0.dp)
         val coverModifier = Modifier.fillMaxWidth(.64f).aspectRatio(1f)
         val motion = LocalPlaylistMotion.current
         key(playlist.id) {
@@ -72,6 +80,19 @@ internal fun RecommendationScreen(
             }
             val informationScroll = rememberLazyListState()
             val tracksScroll = rememberLazyListState()
+            // 封面外层挂了 playlistDetailReveal 后，锚点 bounds 随 reveal 位移（+24dp→0）；
+            // 打开途中让飞行目标跟随 live 锚点，封面落地即与标题同一进度升起，
+            // 不等 beforeShownHandoff 再弹簧补一段。退出不刷新，落点仍是捕获时的原位。
+            LaunchedEffect(motion) {
+                if (motion == null) return@LaunchedEffect
+                snapshotFlow { motion.phase == MotionPhase.MOVING && motion.wantsOpen }
+                    .collect { opening ->
+                        while (opening && motion.phase == MotionPhase.MOVING && motion.wantsOpen) {
+                            withFrameNanos { }
+                            motion.refreshCapturedTargets(setOf(motion.coverKey))
+                        }
+                    }
+            }
             ObservePlaylistPagination(if (wide) tracksScroll else informationScroll,
                 enabled = contentMounted && LocalEntityActive.current && (motion == null || motion.phase == MotionPhase.SHOWN),
                 complete = search.query.isNotBlank() || sort != PlaylistSort.ADDED_DESC)
@@ -274,9 +295,11 @@ internal fun RecommendationScreen(
                         contentPadding = PaddingValues(bottom = contentBottomPadding),
                     ) {
                         item {
-                            Box(Modifier.fillMaxWidth().padding(top = 24.dp),
+                            // 与标题/列表同一 reveal：飞入期间内层锚点 alpha=0 由飞行层绘制，
+                            // 不双影；交接后随 entrance 一起上滑淡入，不再直接出现。
+                            Box(Modifier.fillMaxWidth().padding(top = phoneCoverTop).playlistDetailReveal(),
                                 contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-                                PlaylistCover(playlist, coverModifier, headerArtworkUrl)
+                                PlaylistCover(playlist, phoneCoverModifier, headerArtworkUrl)
                             }
                         }
                         item { introduction() }

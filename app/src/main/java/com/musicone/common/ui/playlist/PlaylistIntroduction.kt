@@ -125,8 +125,10 @@ internal fun PlaylistIntroduction(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PlaylistLoadedValue(playlist.title) { title ->
+            // fillMaxWidth+Center：标题中心线严格等于屏宽中心，与封面（左右 72dp）同轴，
+            // 不依赖 AnimatedContent/Column 对 wrap 宽度的居中结果。
             Text(musicOneEditorialAnnotatedString(title), style = MusicOneTextStyles.editorialTitle,
-                modifier = if (slots == null) Modifier else Modifier.height(slots.title).wrapContentHeight(Alignment.Bottom),
+                modifier = (if (slots == null) Modifier else Modifier.height(slots.title).wrapContentHeight(Alignment.Bottom)).fillMaxWidth(),
                 textAlign = TextAlign.Center, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
         }
         if (playlist.isSourceAlbum) Text("专辑", fontSize = 20.sp, lineHeight = 26.sp,
