@@ -127,9 +127,15 @@ internal fun Modifier.playerRelatedInformation(track: MusicTrack, enabled: Boole
         .clickable(enabled = enabled && playerTrackMenuEnabled(track, lyricOffsetMenu) &&
             menu != null,
             onClickLabel = actionLabel) {
-            val point = press ?: bounds.center
-            menu?.open(track, Rect(point.x - 1f, point.y - 1f, point.x + 1f, point.y + 1f),
-                fromLyricsTitle = lyricOffsetMenu)
+            // 锚点传元素自身真实 bounds，与歌单「…」按钮同规格：菜单缩放起点
+            // = 锚点宽高/菜单宽高，展开从标题行长出、缩回落回标题行。
+            // 原先传手指点 2px 矩形，展开从点炸开、缩回缩成点消失。
+            // bounds 异常（未定位/零尺寸）时保留点锚点兜底。
+            val anchor = if (bounds.width > 0f && bounds.height > 0f) bounds else {
+                val point = press ?: bounds.center
+                Rect(point.x - 1f, point.y - 1f, point.x + 1f, point.y + 1f)
+            }
+            menu?.open(track, anchor, fromLyricsTitle = lyricOffsetMenu)
         }
         .semantics { contentDescription = actionLabel }
 }

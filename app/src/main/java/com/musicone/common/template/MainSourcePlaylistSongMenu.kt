@@ -289,7 +289,14 @@ internal fun MainSourcePlaylistSongMenuHost(
             // 同样在绘制阶段读的缩放/原点/透明/模糊严格同源同相位。原先圆角在组合阶段算好
             // RoundedCornerShape 喂给 shadow/玻璃/裁剪，而缩放走绘制阶段——动画每帧都触发整棵
             // 菜单重组，重组赶不上帧时圆角就比边缘慢一拍，500ms 快速缩回时错位最明显。
-            // smoothstep 相位仍模拟原「延迟展开」手感，收起时同程回到胶囊，与旧公式逐点一致。
+            // smoothstep 相位仍模拟原「延迟展开」手感，收起时同程回到胶囊。
+            // 圆角反补偿：外层 graphicsLayer 的 scaleX/scaleY 起点分别是
+            // 锚点宽/菜单宽、锚点高/菜单高，非均匀缩放会把标量圆角拉成椭圆，
+            // 屏幕上横竖半径不等、圆角与四边对不上（宽而矮的标题锚点最明显，
+            // 方形「…」锚点因菜单宽高不等同样中招）。这里先算屏幕空间目标半径
+            // （胶囊半径→24dp 按 cornerT 插值），再除以与 graphicsLayer 同公式、
+            // 同相位的当前 scaleX/scaleY，得到本地椭圆半径；缩放后屏幕半径
+            // 横竖恒等，全程与边缘严丝合缝。shadow/玻璃/裁剪共用此形状，三处一致。
             val liveCardShape = remember(menu, localAnchor.width, localAnchor.height, openProgress) {
                 object : Shape {
                     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -298,7 +305,20 @@ internal fun MainSourcePlaylistSongMenuHost(
                         val cornerT = phase * phase * (3f - 2f * phase)
                         val capsulePx = (minOf(localAnchor.width, localAnchor.height) / 2f).coerceAtLeast(0f)
                         val radiusPx = capsulePx + (with(density) { 24.dp.toPx() } - capsulePx) * cornerT
-                        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radiusPx)))
+                        val gw = geometrySize.width.toFloat()
+                        val gh = geometrySize.height.toFloat()
+                        val scaleX = if (gw > 0f) {
+                            val start = (localAnchor.width / gw).coerceIn(.02f, 1f)
+                            start + (1f - start) * p
+                        } else 1f
+                        val scaleY = if (gh > 0f) {
+                            val start = (localAnchor.height / gh).coerceIn(.02f, 1f)
+                            start + (1f - start) * p
+                        } else 1f
+                        val radiusX = (radiusPx / scaleX).coerceAtMost(size.width / 2f)
+                        val radiusY = (radiusPx / scaleY).coerceAtMost(size.height / 2f)
+                        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height,
+                            CornerRadius(radiusX, radiusY)))
                     }
                 }
             }
@@ -501,7 +521,35 @@ internal fun MainSourcePlaylistSongMenuHost(
                             val curYpx = rowRect.top + (childTargetYpx - rowRect.top) * level
                             val curWpx = rowRect.width + (childTargetWpx - rowRect.width) * level
                             val curHpx = rowRect.height + (childTargetHpx - rowRect.height) * level
-                            val childShape = RoundedCornerShape((16f + 8f * level).dp)
+                            // 子卡同在父级非均匀缩放层内（缩回时最明显），圆角做与
+                            // liveCardShape 相同的反补偿：屏幕半径 (16+8*level)dp
+                            // 除以当前 scaleX/scaleY，shadow/背景/裁剪共用一份。
+                            val childShape = remember(menu, localAnchor.width, localAnchor.height,
+                                openProgress, levelProgress) {
+                                object : Shape {
+                                    override fun createOutline(size: Size, layoutDirection: LayoutDirection,
+                                        density: Density): Outline {
+                                        val p = openProgress.value
+                                        val radiusPx = with(density) {
+                                            (16f + 8f * levelProgress.value).dp.toPx()
+                                        }
+                                        val gw = geometrySize.width.toFloat()
+                                        val gh = geometrySize.height.toFloat()
+                                        val scaleX = if (gw > 0f) {
+                                            val start = (localAnchor.width / gw).coerceIn(.02f, 1f)
+                                            start + (1f - start) * p
+                                        } else 1f
+                                        val scaleY = if (gh > 0f) {
+                                            val start = (localAnchor.height / gh).coerceIn(.02f, 1f)
+                                            start + (1f - start) * p
+                                        } else 1f
+                                        val radiusX = (radiusPx / scaleX).coerceAtMost(size.width / 2f)
+                                        val radiusY = (radiusPx / scaleY).coerceAtMost(size.height / 2f)
+                                        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height,
+                                            CornerRadius(radiusX, radiusY)))
+                                    }
+                                }
+                            }
                             if (childReady) {
                                 // 底板：只有阴影与背景的空盒，按当前窗口（cur 矩形）逐帧绘制，成本可忽略；
                                 // 内容不在这一层，窗口怎么变都不牵动歌单行测量。
