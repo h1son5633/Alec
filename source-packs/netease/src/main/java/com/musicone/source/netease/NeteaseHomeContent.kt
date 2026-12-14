@@ -197,11 +197,28 @@ private fun Modifier.neteaseHomeEdgeLayout(edgeInset: Dp): Modifier =
             owner.myPlaylistsLoading -> Text("正在加载我的歌单…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             owner.myPlaylistsError != null -> Text(owner.myPlaylistsError ?: "我的歌单加载失败",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            else -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onAddClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(8.dp))
-                Text("添加你的第一个歌单", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {
+                // 内容宽度小胶囊、左对齐，材质与标题行右上角加号按钮同款玻璃，不再横贯全宽。
+                val dark = MaterialTheme.colorScheme.background.luminance() < .3f
+                val base = if (dark) Color(0xFF242526) else Color.White
+                val glassVisual = visual.takeIf { it.bitmap != null }
+                Box {
+                    if (glassVisual != null) NeteaseGlassFill(glassVisual, RoundedCornerShape(50),
+                        base.copy(alpha = .55f), Modifier.matchParentSize())
+                    Button(onClick = onAddClick,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (glassVisual != null) Color.Transparent else base.copy(alpha = .55f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        border = BorderStroke(1.dp, if (dark) Color.White.copy(alpha = .16f) else Color(0xFFE0E2E6)),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)) {
+                        Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("添加你的第一个歌单", fontSize = 13.sp)
+                    }
+                }
             }
         }
     }
