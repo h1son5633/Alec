@@ -35,7 +35,8 @@ class MusicPlaybackRuntime(private val application: Application) {
     private val playbackSession = PlaybackSessionCoordinator(application, ::ensureServiceConnection)
     private val playbackHistory = PlaybackHistory()
     private val cachedLyrics = CachedLyricsStore(application)
-    private val _state = MutableStateFlow(MusicOneUiState())
+    private val _state = MutableStateFlow(
+        MusicOneUiState(page = ExperiencePreferences.initialPage(application)))
     val state: StateFlow<MusicOneUiState> = _state.asStateFlow()
     private val _progressMs = MutableStateFlow(0L)
     private val _playbackProgress = MutableStateFlow(PlaybackProgressSnapshot())

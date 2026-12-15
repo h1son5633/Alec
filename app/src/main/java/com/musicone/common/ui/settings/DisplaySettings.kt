@@ -76,6 +76,7 @@ internal fun DisplaySettings() {
             }
         }
         SettingsGroup("页面与底栏") {
+            ColdStartPageSettings()
             DisplaySetting("关闭推荐卡片取色", "保留封面，卡片背景改用素色", options.disableCardColors) {
                 ExperiencePreferences.update(options.copy(disableCardColors = it))
             }

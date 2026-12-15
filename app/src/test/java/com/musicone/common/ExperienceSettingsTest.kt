@@ -26,6 +26,12 @@ class ExperienceSettingsTest {
         navigation.back()
         assertEquals(SettingsDestination.CLOSED, navigation.destination)
     }
+    @Test fun coldStartPageDefaultsHomeAndRestoresMy() {
+        assertEquals(ColdStartPage.HOME, ColdStartPage.fromStored(null))
+        assertEquals(ColdStartPage.HOME, ColdStartPage.fromStored("unknown"))
+        assertEquals(MusicOnePage.MY, ColdStartPage.fromStored("my").page)
+        assertEquals(MusicOnePage.HOME, ExperienceOptions().coldStartPage.page)
+    }
     @Test fun reducedMotionAppliesToTweenAndSpringAndCanBeDisabled() {
         try {
             ExperiencePreferences.update(ExperienceOptions(reduceMotion = true))

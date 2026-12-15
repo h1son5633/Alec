@@ -6,6 +6,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** 冷启动默认进入的根页面；只决定进程新建时的初始页，切后台回来不跳页。 */
+internal enum class ColdStartPage(val storedValue: String, val label: String, val page: MusicOnePage) {
+    HOME("home", "首页", MusicOnePage.HOME),
+    MY("my", "我的", MusicOnePage.MY);
+
+    companion object {
+        fun fromStored(value: String?): ColdStartPage =
+            entries.firstOrNull { it.storedValue == value } ?: HOME
+    }
+}
+
 internal data class ExperienceOptions(
     val disableBlur: Boolean = false,
     // 沉浸背景（歌单页/我的页等 SourceBackdrop）模糊程度 0–100%，0 = 不模糊（原观感）；线性映射 0–32dp。
@@ -34,6 +45,7 @@ internal data class ExperienceOptions(
     val hideNavigationCapsule: Boolean = false,
     // 红心按钮写入目标；仅对之后点击生效，未声明我喜欢能力的音源始终默认进综合歌单。
     val favoriteButtonBehavior: FavoriteButtonBehavior = FavoriteButtonBehavior.SOURCE_ONLY,
+    val coldStartPage: ColdStartPage = ColdStartPage.HOME,
 )
 
 /** 显示偏好独立保存，渲染层读取同一份可观察状态。 */
@@ -69,6 +81,7 @@ internal object ExperiencePreferences {
             reverseBottomBar = store.getBoolean("reverse_bottom_bar", false),
             hideNavigationCapsule = store.getBoolean("hide_navigation_capsule", false),
             favoriteButtonBehavior = FavoriteButtonBehavior.fromStored(store.getString("favorite_button_behavior", null)),
+            coldStartPage = ColdStartPage.fromStored(store.getString("cold_start_page", null)),
         )
     }
 
@@ -94,6 +107,13 @@ internal object ExperiencePreferences {
             ?.putBoolean("classic_bottom_bar", value.classicBottomBar)
             ?.putBoolean("reverse_bottom_bar", value.reverseBottomBar)
             ?.putBoolean("hide_navigation_capsule", value.hideNavigationCapsule)
-            ?.putString("favorite_button_behavior", value.favoriteButtonBehavior.storedValue)?.apply()
+            ?.putString("favorite_button_behavior", value.favoriteButtonBehavior.storedValue)
+            ?.putString("cold_start_page", value.coldStartPage.storedValue)?.apply()
+    }
+
+    /** 运行时可能先于 MainActivity 被播放服务拉起，取初始页前先确保偏好已读入。 */
+    fun initialPage(context: Context): MusicOnePage {
+        initialize(context)
+        return options.coldStartPage.page
     }
 }
